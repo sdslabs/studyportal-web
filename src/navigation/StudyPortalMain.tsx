@@ -7,12 +7,18 @@
 /// phones but only the content area beside the rail on wider windows. All
 /// destinations stay mounted (IndexedStack semantics) so their state and
 /// scroll positions survive tab switches.
+///
+/// Every navigation also writes a history entry (spRouter.ts): the address
+/// bar shows the visible page's path and the full navigator state rides in
+/// the entry's state object, so browser back/forward pop the stacks exactly
+/// like the app's own back buttons, and any screen can be deep-linked to.
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -20,6 +26,12 @@ import { useBreakpoint, hasSideNav } from "../theme/breakpoints";
 import { SPSideNav, SPBottomNavBar } from "../components/nav/navbars";
 import { TopBar } from "../components/nav/TopBar";
 import { SPFooter } from "../components/nav/SPFooter";
+import {
+  isNavState,
+  parsePath,
+  urlFor,
+  type SPNavState,
+} from "./spRouter";
 
 export type SPPage =
   | { type: "home" }
@@ -52,6 +64,21 @@ export function useDestinationNav(): DestinationNavValue {
 
 const ROOTS: SPPage[] = [{ type: "home" }, { type: "explore" }, { type: "profile" }];
 
+const INITIAL_NAV: SPNavState = {
+  currentIndex: 0,
+  stacks: ROOTS.map((r) => [r]),
+  rootStack: [],
+};
+
+/** First state for this mount: an entry written by us earlier (a reload, or
+ * back/forward into the app) restores verbatim; a bare deep link is derived
+ * from the path alone. */
+function initialNav(): SPNavState {
+  return isNavState(window.history.state)
+    ? window.history.state
+    : parsePath(window.location.pathname + window.location.search);
+}
+
 /**
  * The root navigator of the Flutter app (GlobalKey<NavigatorState> in
  * main.dart). Pages pushed here cover the whole window — top bar included —
@@ -79,49 +106,112 @@ export function StudyPortalMain({
   renderPage: (page: SPPage) => ReactNode;
 }) {
   const breakpoint = useBreakpoint();
-  const [currentIndex, setCurrentIndex] = useState(0);
-  // One stack per destination, root page pre-pushed.
-  const [stacks, setStacks] = useState<SPPage[][]>(() =>
-    ROOTS.map((r) => [r]),
-  );
+  const [nav, setNav] = useState<SPNavState>(initialNav);
+  // Mirror for mutations arriving outside the normal event flow (the
+  // module-level RootNavigator listener).
+  const navRef = useRef(nav);
 
+  /** The single writer of navigation changes: swaps React state and records
+   * the matching history entry in one step. Same-address commits (e.g. a
+   * pop that leaves the state untouched) replace instead of duplicating. */
+  const commit = useCallback((next: SPNavState, replace = false) => {
+    navRef.current = next;
+    setNav(next);
+    const url = urlFor(next);
+    const currentUrl = window.location.pathname + window.location.search;
+    if (replace || url === currentUrl) {
+      window.history.replaceState(next, "", url);
+    } else {
+      window.history.pushState(next, "", url);
+    }
+  }, []);
+
+  // Browser back / forward: restore the state that entry carried; entries
+  // from before our first write fall back to path parsing.
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const next = isNavState(event.state)
+        ? event.state
+        : parsePath(window.location.pathname + window.location.search);
+      navRef.current = next;
+      setNav(next);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // A fresh deep link has no entry of ours yet — normalise the address bar
+  // so reload and back/forward keep working from here on.
+  useEffect(() => {
+    if (!isNavState(window.history.state)) {
+      window.history.replaceState(
+        navRef.current,
+        "",
+        urlFor(navRef.current),
+      );
+    }
+  }, []);
+
+  const { currentIndex, stacks, rootStack } = nav;
+
+  // One stack per destination, root page pre-pushed.
   const push = useCallback(
     (page: SPPage) => {
-      setStacks((prev) =>
-        prev.map((s, i) => (i === currentIndex ? [...s, page] : s)),
-      );
+      const prev = navRef.current;
+      commit({
+        ...prev,
+        stacks: prev.stacks.map((s, i) =>
+          i === prev.currentIndex ? [...s, page] : s,
+        ),
+      });
     },
-    [currentIndex],
+    [commit],
   );
 
   const pop = useCallback(() => {
-    setStacks((prev) =>
-      prev.map((s, i) => (i === currentIndex && s.length > 1 ? s.slice(0, -1) : s)),
-    );
-  }, [currentIndex]);
+    const prev = navRef.current;
+    if (prev.stacks[prev.currentIndex].length <= 1) return;
+    commit({
+      ...prev,
+      stacks: prev.stacks.map((s, i) =>
+        i === prev.currentIndex && s.length > 1 ? s.slice(0, -1) : s,
+      ),
+    });
+  }, [commit]);
 
   const onTap = useCallback(
     (value: number) => {
+      const prev = navRef.current;
       // Tapping the destination already shown returns it to its root.
-      if (value === currentIndex) {
-        setStacks((prev) => prev.map((s, i) => (i === value ? s.slice(0, 1) : s)));
+      if (value === prev.currentIndex) {
+        if (prev.stacks[value].length > 1) {
+          commit({
+            ...prev,
+            stacks: prev.stacks.map((s, i) =>
+              i === value ? s.slice(0, 1) : s,
+            ),
+          });
+        }
         return;
       }
-      setCurrentIndex(value);
+      commit({ ...prev, currentIndex: value });
     },
-    [currentIndex],
+    [commit],
   );
 
   const navValue = useMemo(() => ({ push, pop }), [push, pop]);
 
-  // Root-navigator stack (pages covering the entire window).
-  const [rootStack, setRootStack] = useState<SPPage[]>([]);
+  // Root-navigator stack (pages covering the entire window). RootNavigator
+  // is a module singleton callable from anywhere (e.g. the success dialog),
+  // so its updates arrive via listener and go through commit like every
+  // other navigation.
   useEffect(() => {
-    rootStackListener = (s) => setRootStack([...s]);
+    rootStackListener = (rootStack) =>
+      commit({ ...navRef.current, rootStack: [...rootStack] });
     return () => {
       rootStackListener = null;
     };
-  }, []);
+  }, [commit]);
 
   const rootNavValue = useMemo(
     () => ({

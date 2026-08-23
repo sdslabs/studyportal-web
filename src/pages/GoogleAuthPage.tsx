@@ -1,9 +1,15 @@
 /// Port of google_auth_page.dart, grown into a proper website sign-in:
 /// a royal-blue brand panel beside the sign-in card on desktop.
+import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useSPSnackbar } from "../services/snackbar";
 import { SPMaterialButton } from "../components/SPMaterialButton";
 import { Loader } from "../components/Loader";
+import {
+  AndroidIcon,
+  MobileAppPage,
+  SP_APK_URL,
+} from "./MobileAppPage";
 
 function CheckIcon() {
   return (
@@ -16,6 +22,9 @@ function CheckIcon() {
 export function GoogleAuthPage() {
   const { state, signInWithGoogle } = useAuth();
   const snackbar = useSPSnackbar();
+  const [showMobileApp, setShowMobileApp] = useState(false);
+
+  if (showMobileApp) return <MobileAppPage onBack={() => setShowMobileApp(false)} />;
 
   if (state.kind === "loading") return <Loader />;
 
@@ -43,6 +52,13 @@ export function GoogleAuthPage() {
             Upload your own notes or request what's missing
           </li>
         </ul>
+        <button
+          className="sp-auth-brand-apk"
+          onClick={() => setShowMobileApp(true)}
+        >
+          <AndroidIcon size={18} />
+          Also available as an Android app
+        </button>
       </div>
       <div className="sp-auth-panel">
         <div className="sp-auth-column">
@@ -61,6 +77,26 @@ export function GoogleAuthPage() {
             />
           </div>
           <div className="sp-auth-note">Sign in using your IITR email ID</div>
+          <div className="sp-auth-apk">
+            <span className="sp-auth-apk-hint">Prefer the app on your phone?</span>
+            <div className="sp-auth-apk-actions">
+              <a
+                className="sp-chip sp-auth-apk-dl"
+                href={SP_APK_URL}
+                download="studyportal.apk"
+                onClick={() => snackbar("Downloading StudyPortal APK…")}
+              >
+                <AndroidIcon size={16} />
+                Download APK
+              </a>
+              <button
+                className="sp-text-btn"
+                onClick={() => setShowMobileApp(true)}
+              >
+                Installation guide
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
