@@ -131,7 +131,7 @@ describe("Bug 2 — uploadFile error propagation & sendFileRequest security cont
       };
     });
 
-    const request: SPRequest = {
+    const request: SPRequest & { status?: string } = {
       name: "CS-101",
       type: "notes",
       description: "Need lecture 1 notes",
