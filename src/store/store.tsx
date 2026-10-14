@@ -45,8 +45,8 @@ interface StoreValue {
   getRecentFiles(): Promise<void>;
   getDownloads(): Promise<void>;
 
-  togglePin(courseId: number, pin: boolean): Promise<ActionResult>;
-  toggleBookmark(fileId: number, bookmark: boolean): Promise<ActionResult>;
+  togglePin(courseId: string, pin: boolean): Promise<ActionResult>;
+  toggleBookmark(fileId: string, bookmark: boolean): Promise<ActionResult>;
 
   setRecent(file: SPFile): Promise<void>;
   removeRecent(file: SPFile): Promise<void>;
@@ -147,7 +147,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // --- AddPinCubit / RemovePinCubit ----------------------------------------
   const togglePin = useCallback(
-    async (courseId: number, pin: boolean): Promise<ActionResult> => {
+    async (courseId: string, pin: boolean): Promise<ActionResult> => {
       try {
         if (pin) await remoteDataSource.addPin(courseId);
         else await remoteDataSource.removePin(courseId);
@@ -168,7 +168,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // --- AddBookmarkCubit / RemoveBookmarkCubit -------------------------------
   const toggleBookmark = useCallback(
-    async (fileId: number, bookmark: boolean): Promise<ActionResult> => {
+    async (fileId: string, bookmark: boolean): Promise<ActionResult> => {
       try {
         if (bookmark) await remoteDataSource.addBookmark(fileId);
         else await remoteDataSource.removeBookmark(fileId);

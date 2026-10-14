@@ -93,16 +93,19 @@ export function FileScrollSection({
 }) {
   if (files.length === 0)
     return (
-      <div className="sp-section-empty" style={{ marginBottom: 20 }}>
-        <span className="big">No files found</span>
-        <span>Nothing matches this filter yet.</span>
+      <div className="sp-file-scroll-section">
+        <div className="sp-file-empty">No files found</div>
       </div>
     );
   return (
-    <div className="sp-file-grid cols-2" style={{ marginBottom: 20 }}>
-      {files.map((tile, i) => (
-        <div key={i}>{tile}</div>
-      ))}
+    <div className="sp-file-scroll-section">
+      <div className="sp-file-grid cols-2">
+        {files.map((tile, i) => (
+          <div key={i} className="sp-file-item-wrap">
+            {tile}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -161,27 +164,21 @@ export function FileTabs({
 
       {!focused && (
         <>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 10,
-              marginTop: 16,
-            }}
-          >
-            {FILE_TYPE_TABS.map((t, i) => (
-              <Chip
-                key={t.label}
-                title={t.label}
-                selected={i === tab}
-                onClick={() => setTab(i)}
-              />
-            ))}
-            <span style={{ marginLeft: "auto", alignSelf: "center", fontSize: 13, color: "var(--sp-hint-grey)" }}>
+          <div className="sp-filter-tabs-bar">
+            <div className="sp-filter-tabs-scroll" role="tablist">
+              {FILE_TYPE_TABS.map((t, i) => (
+                <Chip
+                  key={t.label}
+                  title={t.label}
+                  selected={i === tab}
+                  onClick={() => setTab(i)}
+                />
+              ))}
+            </div>
+            <span className="sp-files-count-badge">
               {visibleFiles.length} {visibleFiles.length === 1 ? "file" : "files"}
             </span>
           </div>
-          <div style={{ height: 18 }} />
           {/* IndexedStack semantics: only the selected pane renders. */}
           <FileScrollSection files={visibleFiles.map(buildTile)} />
         </>

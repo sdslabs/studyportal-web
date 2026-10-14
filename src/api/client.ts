@@ -1,5 +1,9 @@
 /// Port of lib/core/services/authenticated_http_client_service.dart
-import { secureStore } from "../services/storage";
+///
+/// Authentication is now entirely cookie-based (HttpOnly JWT set by the
+/// backend after the server-side OAuth redirect). The browser attaches the
+/// cookie automatically on every request to the backend when
+/// `credentials: "include"` is set. No Authorization header is needed.
 
 export class ServerException extends Error {}
 export class StorageException extends Error {}
@@ -17,10 +21,6 @@ async function request(
 ): Promise<SPResponse> {
   const headers: Record<string, string> = {};
   if (body != null) headers["Content-Type"] = "application/json";
-  if (authenticated) {
-    const token = secureStore.getToken();
-    if (token != null) headers["Authorization"] = `Bearer ${token}`;
-  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -29,14 +29,27 @@ async function request(
       headers,
       body,
       signal: controller.signal,
+      // Include cookies on authenticated requests so the backend can read the
+      // HttpOnly JWT cookie. "same-origin" is sufficient for unauthenticated
+      // calls (e.g. the sign-in redirect itself).
+      credentials: authenticated ? "include" : "same-origin",
     });
+    // Any 401 on an authenticated call means the session is gone.
+    // Dispatch a global event so AuthContext can reset to loggedOut immediately
+    // rather than leaving the user on a broken logged-in screen.
+    if (authenticated && res.status === 401) {
+      window.dispatchEvent(new CustomEvent("unauthorized"));
+    }
+    if (res.status === 429) {
+      window.dispatchEvent(new CustomEvent("ratelimit"));
+    }
     return { status: res.status, bodyText: await res.text() };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Unauthenticated raw request used by auth flows (no bearer injection). */
+/** Unauthenticated raw request used by auth flows (no cookie injection). */
 export function rawRequest(
   method: string,
   url: string,
@@ -55,3 +68,4 @@ export const httpClient = {
   delete: (url: string, authenticated = false) =>
     request("DELETE", url, undefined, authenticated),
 };
+

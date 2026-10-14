@@ -39,8 +39,10 @@ export function pageToPath(page: SPPage): string {
       return "/bookmarked";
     case "seeAllDownloaded":
       return "/downloaded";
-    case "courseList":
-      return `/branch/${page.branchId}?name=${encodeURIComponent(page.branchName)}`;
+    case "courseList": {
+      const colorParam = page.branchColor ? `&color=${encodeURIComponent(page.branchColor)}` : "";
+      return `/branch/${page.branchId}?name=${encodeURIComponent(page.branchName)}${colorParam}`;
+    }
     case "filesList":
       return `/files/${encodeURIComponent(page.courseCode)}`;
     case "upload":
@@ -112,14 +114,16 @@ export function parsePath(url: string): SPNavState {
 
   const segments = normalized.split("/").filter(Boolean);
   if (segments[0] === "branch" && segments[1] != null) {
-    const branchId = Number(segments[1]);
-    if (Number.isFinite(branchId)) {
+    // branchId is now a UUID string — accept any non-empty segment.
+    const branchId = segments[1];
+    if (branchId != null && branchId !== "") {
       return stateWith(1, [
         { type: "explore" },
         {
           type: "courseList",
           branchId,
           branchName: params.get("name") ?? "",
+          branchColor: params.get("color") ?? undefined,
         },
       ]);
     }

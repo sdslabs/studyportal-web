@@ -11,23 +11,26 @@ import { ErrorOutlineIcon } from "./icons";
 function SectionHeader({
   icon,
   title,
-  onSeeAll,
 }: {
   icon: string;
   title: string;
-  onSeeAll?: () => void;
 }) {
   return (
     <div className="sp-section-header">
       <img src={icon} alt="" />
       <span>{title}</span>
-      {onSeeAll != null && (
-        <MoreInfoButton
-          info="See all"
-          onTap={onSeeAll}
-          icon={<RightCaret box={12} />}
-        />
-      )}
+    </div>
+  );
+}
+
+function SeeAllAction({ onSeeAll }: { onSeeAll?: () => void }) {
+  if (!onSeeAll) return null;
+  return (
+    <div className="sp-section-foot-action">
+      <button type="button" className="sp-see-all-link" onClick={onSeeAll}>
+        <span>See all</span>
+        <RightCaret box={12} />
+      </button>
     </div>
   );
 }
@@ -36,7 +39,7 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
   const pins = useStore().pins;
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" onSeeAll={onTap} />
+      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
       <div style={{ height: 16 }} />
       {(pins.status === "loading" || pins.status === "initial") && (
         <div style={{ height: 160 }}>
@@ -54,9 +57,8 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
       )}
       {pins.status === "loaded" &&
         (pins.data.length === 0 ? (
-          <div className="sp-section-empty">
-            <span className="big">No pins yet</span>
-            <span>Pin courses in Explore to reach them from here.</span>
+          <div className="sp-section-empty-clean">
+            <span>No Pinned Courses</span>
           </div>
         ) : (
           <div className="sp-pinned-strip">
@@ -65,6 +67,7 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
             ))}
           </div>
         ))}
+      <SeeAllAction onSeeAll={onTap} />
     </div>
   );
 }
@@ -77,7 +80,7 @@ interface ListSectionProps {
 }
 
 /** Shared body of Recent / Bookmarked / Downloaded sections: up to six file
- * tiles (two columns on wide screens), then the header's See-all. */
+ * tiles (two columns on wide screens), then the footer's See-all. */
 function FileListBody({
   state,
   emptyText,
@@ -89,13 +92,13 @@ function FileListBody({
 }) {
   if (state.status === "loading" || state.status === "initial")
     return (
-      <div style={{ height: 200 }}>
+      <div className="sp-file-section-body" style={{ height: 160 }}>
         <Loader />
       </div>
     );
   if (state.status === "failure")
     return (
-      <div className="sp-pin-error" style={{ marginTop: 0 }}>
+      <div className="sp-file-section-body sp-pin-error" style={{ marginTop: 0 }}>
         <ErrorOutlineIcon size={32} style={{ color: "red" }} />
         <div className="err-title">{failureTitle}</div>
         <div className="err-sub">{state.message}</div>
@@ -105,13 +108,12 @@ function FileListBody({
   const files = state.data.slice(0, Math.min(6, state.data.length));
   if (files.length === 0)
     return (
-      <div className="sp-section-empty">
-        <span className="big">{emptyText}</span>
-        {emptyHint != null && <span>{emptyHint}</span>}
+      <div className="sp-file-section-body sp-section-empty-clean">
+        <span>{emptyText}</span>
       </div>
     );
 
-  return <div className="sp-file-grid cols-2">{renderTiles(files)}</div>;
+  return <div className="sp-file-section-body sp-file-grid cols-2">{renderTiles(files)}</div>;
 }
 
 export function RecentSection({
@@ -128,12 +130,11 @@ export function RecentSection({
   );
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No recent files"
-        emptyHint="Files you open will show up here."
+        emptyText="No Recent Files"
         failureTitle="Error loading recent files"
         renderTiles={(files) =>
           files.map((file) => (
@@ -141,11 +142,11 @@ export function RecentSection({
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
-              showCourse
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -159,12 +160,11 @@ export function BookmarkedSection({
 }) {
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No bookmarks yet"
-        emptyHint="Use the ⋮ menu on any file to bookmark it."
+        emptyText="No Bookmarks Yet"
         failureTitle="Unable to load bookmarks"
         renderTiles={(files) =>
           files.map((file) => (
@@ -172,11 +172,11 @@ export function BookmarkedSection({
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={true}
-              showCourse
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -195,12 +195,11 @@ export function DownloadedSection({
   );
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No downloads yet"
-        emptyHint="Downloaded files stay available here."
+        emptyText="No Downloads Yet"
         failureTitle="Error loading downloads"
         renderTiles={(files) =>
           files.map((file) => (
@@ -208,11 +207,11 @@ export function DownloadedSection({
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
-              showCourse
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }

@@ -2,7 +2,6 @@
 /// SharedPreferencesAsync lists (recent files / downloads / downloaded names).
 import { fileFromJson, fileToJson, type SPFile, type User } from "../types";
 
-const TOKEN_KEY = "x-auth-token";
 const USER_KEY = "cached_user_data";
 const RECENT_KEY = "recentFiles";
 const DOWNLOADS_KEY = "downloads";
@@ -22,16 +21,12 @@ function writeJson(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+/**
+ * Mirrors flutter_secure_storage — but for the web the JWT is stored in an
+ * HttpOnly cookie set by the backend, so it is never accessible here.
+ * Only non-sensitive user profile data is cached in localStorage.
+ */
 export const secureStore = {
-  setToken(token: string): void {
-    localStorage.setItem(TOKEN_KEY, token);
-  },
-  getToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY);
-  },
-  deleteToken(): void {
-    localStorage.removeItem(TOKEN_KEY);
-  },
   setUserData(user: User): void {
     writeJson(USER_KEY, user);
   },
@@ -43,12 +38,34 @@ export const secureStore = {
   },
 };
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function readList(key: string): SPFile[] {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return [];
     const arr = JSON.parse(raw) as string[];
-    return arr.map((s) => fileFromJson(JSON.parse(s)));
+    const parsed: SPFile[] = [];
+    let hadInvalid = false;
+
+    for (const item of arr) {
+      try {
+        const file = fileFromJson(JSON.parse(item));
+        if (file && typeof file.id === "string" && UUID_REGEX.test(file.id)) {
+          parsed.push(file);
+        } else {
+          hadInvalid = true;
+        }
+      } catch {
+        hadInvalid = true;
+      }
+    }
+
+    if (hadInvalid) {
+      writeList(key, parsed);
+    }
+    return parsed;
   } catch {
     return [];
   }

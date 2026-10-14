@@ -16,6 +16,7 @@ import {
 import { ErrorOutlineIcon } from "../components/icons";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
 import { PageHead } from "./HomePages";
+import { GlobalSearch } from "../components/nav/GlobalSearch";
 
 // ---------------------------------------------------------------------------
 // Explore
@@ -49,12 +50,15 @@ export function ExplorePage() {
     );
 
   return (
-    <div className="sp-page">
-      <div style={{ marginBottom: 24 }}>
+    <div className="sp-page sp-explore-page">
+      <div className="sp-page-header sp-explore-head">
         <div className="sp-page-title">Explore</div>
         <div className="sp-page-subtitle">
           Browse study material department by department.
         </div>
+      </div>
+      <div className="sp-mobile-global-search">
+        <GlobalSearch placeholder="Search departments, courses or files..." />
       </div>
       <div className="sp-explore-tabs" role="tablist">
         {["Academics", "More"].map((label, i) => (
@@ -72,8 +76,8 @@ export function ExplorePage() {
       <div style={{ height: 20 }} />
       {tab === 0 ? (
         <ScrollSection scroll maxHeight={null}>
-          {st.data.map((branch) => (
-            <BranchCard key={branch.id} branch={branch} />
+          {st.data.map((branch, i) => (
+            <BranchCard key={branch.id} branch={branch} colorIndex={i} />
           ))}
         </ScrollSection>
       ) : (
@@ -94,15 +98,19 @@ export function ExplorePage() {
 export function CourseListPage({
   branchId,
   branchName,
+  branchColor,
 }: {
-  branchId: number;
+  branchId: string;
   branchName: string;
+  branchColor?: string;
 }) {
   const store = useStore();
   const nav = useDestinationNav();
   const courses = useLoadable(() => remoteDataSource.fetchCourses(branchId));
   const [filterYear, setFilterYear] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
+  const [expandedElectives, setExpandedElectives] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const st = courses.state;
 
   useEffect(() => {
@@ -115,7 +123,7 @@ export function CourseListPage({
   if (st.status === "failure")
     return (
       <>
-        <PageHead title={branchName} trail={["Explore", branchName]} />
+        <PageHead title={branchName} />
         <div className="sp-page" style={{ paddingTop: 0 }}>
           <ConnectivityAwareFailureView
             onRetry={() => void courses.reload()}
@@ -138,55 +146,86 @@ export function CourseListPage({
     store.pins.status === "loaded" ? store.pins.data.map((p) => p.id) : [],
   );
 
-  // Group by semester, then apply the year filter.
-  const filteredCourses = allCourses.filter((c) => c.branchId === branchId);
+  const sq = searchQuery.trim().toLowerCase();
+  const matchesSearch = (c: Course) =>
+    sq === "" ||
+    c.courseCode.toLowerCase().includes(sq) ||
+    c.courseName.toLowerCase().includes(sq);
+
+  // Separate core curriculum courses (sem 1-10) and electives (sem 0)
+  const coreCourses = allCourses.filter((c) => c.semester > 0 && matchesSearch(c));
+  const electiveCourses = allCourses.filter((c) => c.semester === 0 && matchesSearch(c));
+
+  // Group core courses by semester
   const semesterMap = new Map<number, Course[]>();
-  for (const c of filteredCourses) {
+  for (const c of coreCourses) {
     const list = semesterMap.get(c.semester) ?? [];
     list.push(c);
     semesterMap.set(c.semester, list);
   }
+
+  // Filter based on filterYear:
+  // 0: All
+  // 1-5: Specific Year (show sem 2Y-1 and 2Y)
+  // -1: Electives / More only
   const yearSemesters =
     filterYear === 0
       ? semesterMap
-      : new Map(
-          [...semesterMap.entries()].filter(
-            ([sem]) => sem === 2 * filterYear - 1 || sem === 2 * filterYear,
-          ),
-        );
+      : filterYear === -1
+        ? new Map<number, Course[]>()
+        : new Map(
+            [...semesterMap.entries()].filter(
+              ([sem]) => sem === 2 * filterYear - 1 || sem === 2 * filterYear,
+            ),
+          );
   const sortedSemesters = [...yearSemesters.keys()].sort((a, b) => a - b);
+  const showElectives =
+    (filterYear === 0 || filterYear === -1) && electiveCourses.length > 0;
+  const isElectivesExpanded = filterYear === -1 || expandedElectives || sq !== "";
 
   return (
-    <div className="sp-page">
-      <PageHead title={branchName} trail={["Explore", branchName]} />
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-          marginBottom: 20,
-          flexWrap: "wrap",
-        }}
-      >
-        <span style={{ fontSize: 13.5, color: "var(--sp-hint-grey)" }}>
-          {filteredCourses.length} courses across {semesterMap.size} semesters
+    <div className="sp-page sp-course-list-page">
+      <PageHead
+        title={branchName}
+        action={
+          <button
+            type="button"
+            className="sp-header-action-btn"
+            onClick={() => setShowFilters(true)}
+            aria-label="Filters"
+          >
+            <img src="/svgs/filters.svg" alt="" width={22} height={22} />
+          </button>
+        }
+      />
+
+      <div className="sp-search-field sp-course-search-field" style={{ marginBottom: 16 }}>
+        <span className="prefix">
+          <img src="/svgs/search_icon.svg" alt="" width={20} height={20} />
         </span>
-        <button
-          className={`sp-chip${filterYear !== 0 ? " selected" : ""}`}
-          style={{ marginLeft: 0 }}
-          onClick={() => setShowFilters(true)}
-          aria-label="Filters"
-        >
-          <img src="/svgs/filters.svg" alt="" width={14} height={14} style={{ marginRight: 6 }} />
-          {filterYear === 0 ? "All years" : `Year ${filterYear}`}
-        </button>
+        <input
+          value={searchQuery}
+          placeholder={`Search courses in ${branchName}...`}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        {searchQuery !== "" && (
+          <button
+            type="button"
+            className="sp-gsearch-clear"
+            aria-label="Clear search"
+            onClick={() => setSearchQuery("")}
+          >
+            <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
+          </button>
+        )}
       </div>
 
-      {sortedSemesters.length === 0 ? (
+      {sortedSemesters.length === 0 && !showElectives ? (
         <div className="sp-section-empty">
           <span className="big">No courses found</span>
-          <span>Try a different year filter.</span>
+          <span>{sq !== "" ? `No results for “${searchQuery}”` : "Try a different year filter."}</span>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -195,38 +234,62 @@ export function CourseListPage({
             return (
               <section key={semester} className="sp-semester-block">
                 <div className="sp-section-header">
-                  <span>Semester {semester}</span>
-                  <span
-                    style={{
-                      marginLeft: 10,
-                      fontSize: 12.5,
-                      fontWeight: 400,
-                      color: "var(--sp-hint-grey)",
-                    }}
-                  >
-                    {list.length} {list.length === 1 ? "course" : "courses"}
-                  </span>
+                  <span className="sp-semester-title">Semester {semester}</span>
                   <span style={{ flex: 1 }} />
                 </div>
                 <div style={{ height: 16 }} />
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-                    gap: 16,
-                  }}
-                >
+                <div className="sp-course-grid">
                   {list.map((course) => (
                     <CourseCard
                       key={course.id}
                       course={course}
                       pinned={pinnedIds.has(course.id)}
+                      branchColor={branchColor}
                     />
                   ))}
                 </div>
               </section>
             );
           })}
+
+          {showElectives && (
+            <section className="sp-semester-block">
+              <div
+                className="sp-section-header"
+                style={{ cursor: "pointer", display: "flex", alignItems: "center" }}
+                onClick={() => setExpandedElectives((prev) => !prev)}
+              >
+                <span>More Courses & Electives</span>
+                <span style={{ flex: 1 }} />
+                <button
+                  type="button"
+                  className="sp-chip"
+                  style={{ fontSize: 12, padding: "4px 10px", margin: 0 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpandedElectives((prev) => !prev);
+                  }}
+                >
+                  {isElectivesExpanded ? "Collapse" : "View All"}
+                </button>
+              </div>
+              {isElectivesExpanded && (
+                <>
+                  <div style={{ height: 16 }} />
+                  <div className="sp-course-grid">
+                    {electiveCourses.map((course) => (
+                      <CourseCard
+                        key={course.id}
+                        course={course}
+                        pinned={pinnedIds.has(course.id)}
+                        branchColor={branchColor}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
         </div>
       )}
       <div style={{ height: 12 }} />
@@ -235,8 +298,10 @@ export function CourseListPage({
         <div className="sp-sheet-scrim" onClick={() => setShowFilters(false)}>
           <FiltersSheet
             initialYear={filterYear}
+            hasElectives={electiveCourses.length > 0}
             onDone={(y) => {
               setFilterYear(y);
+              if (y === -1) setExpandedElectives(true);
               setShowFilters(false);
             }}
             onClose={() => setShowFilters(false)}
@@ -249,15 +314,25 @@ export function CourseListPage({
 
 function FiltersSheet({
   initialYear,
+  hasElectives,
   onDone,
   onClose,
 }: {
   initialYear: number;
+  hasElectives: boolean;
   onDone: (year: number) => void;
   onClose: () => void;
 }) {
   const [selectedYear, setSelectedYear] = useState(initialYear);
-  const years = ["All", "1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year"];
+  const years = [
+    { label: "All", value: 0 },
+    { label: "1st Year", value: 1 },
+    { label: "2nd Year", value: 2 },
+    { label: "3rd Year", value: 3 },
+    { label: "4th Year", value: 4 },
+    { label: "5th Year", value: 5 },
+    ...(hasElectives ? [{ label: "More / Electives", value: -1 }] : []),
+  ];
   return (
     <div className="sp-sheet sp-filters-sheet" onClick={(e) => e.stopPropagation()}>
       <div className="head">
@@ -266,14 +341,14 @@ function FiltersSheet({
           <img src="/svgs/close_button.svg" alt="" width={22} height={22} />
         </button>
       </div>
-      <div className="year-label">Year</div>
+      <div className="year-label">Year / Category</div>
       <div className="sp-filter-year-chips">
-        {years.map((label, i) => (
+        {years.map(({ label, value }) => (
           <button
-            key={label}
-            className={`sp-chip${selectedYear === i ? " selected" : ""}`}
+            key={value}
+            className={`sp-chip${selectedYear === value ? " selected" : ""}`}
             style={{ marginLeft: 0 }}
-            onClick={() => setSelectedYear(i)}
+            onClick={() => setSelectedYear(value)}
           >
             {label}
           </button>
@@ -308,7 +383,7 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
   if (fst.status === "failure")
     return (
       <>
-        <PageHead title={courseCode} trail={["Explore", courseCode]} />
+        <PageHead title={courseCode} />
         <div className="sp-page" style={{ paddingTop: 0 }}>
           <ConnectivityAwareFailureView
             onRetry={() => void files.reload()}
@@ -336,11 +411,7 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
 
   return (
     <div className="sp-page">
-      <PageHead title={courseCode} trail={["Explore", courseCode]} />
-      <p style={{ margin: "-8px 0 20px", fontSize: 13.5, color: "var(--sp-hint-grey)" }}>
-        {approvedFiles.length} approved {approvedFiles.length === 1 ? "file" : "files"} · open any
-        file in a new tab, or use ⋮ to bookmark, download or report it.
-      </p>
+      <PageHead title={courseCode} />
       <FileTabs
         screen={courseCode}
         allFiles={approvedFiles}

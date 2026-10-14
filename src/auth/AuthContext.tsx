@@ -70,6 +70,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void checkAuth();
   }, [checkAuth]);
 
+  // Global 401 handler: when any authenticated API call returns 401, the
+  // HTTP client dispatches an "unauthorized" event. Reset to loggedOut here
+  // so the login screen appears immediately rather than leaving the user on
+  // a broken logged-in screen with failing API calls.
+  useEffect(() => {
+    const handle = () =>
+      setState((prev) =>
+        prev.kind === "loggedIn"
+          ? { kind: "loggedOut", triggeredByUser: false }
+          : prev,
+      );
+    window.addEventListener("unauthorized", handle);
+    return () => window.removeEventListener("unauthorized", handle);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{ state, checkAuth, signInWithGoogle, logout }}

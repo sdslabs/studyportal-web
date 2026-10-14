@@ -22,13 +22,17 @@ export function ScrollSection({
   const [columns, setColumns] = useState(1);
 
   // ResponsiveGridList: crossAxisCount = floor(width / (item + spacing)),
-  // minimum of one.
+  // minimum of one. On mobile phone widths (< 580px), use 2 columns matching Flutter crossAxisCount = 2.
   useLayoutEffect(() => {
     const el = hostRef.current;
     if (el == null) return;
     const update = () => {
-      // The responsive_grid package measures the full container width.
-      setColumns(Math.max(1, Math.floor(el.clientWidth / (DESIRED_ITEM_WIDTH + MIN_SPACING))));
+      const w = el.clientWidth;
+      if (w < 580) {
+        setColumns(2);
+      } else {
+        setColumns(Math.max(2, Math.floor(w / (DESIRED_ITEM_WIDTH + MIN_SPACING))));
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -47,7 +51,7 @@ export function ScrollSection({
           className={`sp-scroll-grid${scroll && maxHeight != null ? " sp-scroll-inner-scroll" : ""}`}
           style={{
             ...(maxHeight != null ? { maxHeight } : {}),
-            gridTemplateColumns: `repeat(${columns}, 1fr)`,
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
           }}
         >
           {children}

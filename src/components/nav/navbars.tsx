@@ -1,5 +1,3 @@
-/// Ports of sp_bottom_navbar.dart and sp_side_nav.dart, restyled as website
-/// chrome: a labelled side rail with a contribute section, and phone tabs.
 import type { ReactNode } from "react";
 import type { SPBreakpoint } from "../../theme/breakpoints";
 import { useDestinationNav, type SPPage } from "../../navigation/StudyPortalMain";
@@ -22,7 +20,7 @@ const DESTINATIONS = [
   },
 ];
 
-const CONTRIBUTE: { label: string; icon: string; page: SPPage }[] = [
+const CONTRIBUTE_ACTIONS: { label: string; icon: string; page: SPPage }[] = [
   { label: "Upload", icon: "/svgs/upload.svg", page: { type: "upload" } },
   { label: "Request", icon: "/svgs/request.svg", page: { type: "request" } },
   { label: "Activity", icon: "/svgs/activity.svg", page: { type: "activity" } },
@@ -40,6 +38,7 @@ export function SPBottomNavBar({
       {DESTINATIONS.map((d, i) => (
         <button
           key={d.label}
+          type="button"
           className={`sp-bottom-nav-item${i === currentIndex ? " selected" : ""}`}
           onClick={() => onTap(i)}
           aria-current={i === currentIndex ? "page" : undefined}
@@ -71,9 +70,11 @@ function SideTile({
   return (
     <div className="sp-side-tile-pad">
       <button
+        type="button"
         className={`sp-side-tile${showLabels ? " with-label" : ""}${selected ? " selected" : ""}`}
         onClick={onClick}
         aria-current={selected ? "page" : undefined}
+        aria-label={showLabels ? undefined : label}
       >
         {icon}
         {showLabels && <span className="sp-side-label">{label}</span>}
@@ -109,20 +110,18 @@ export function SPSideNav({
           onClick={() => onTap(i)}
         />
       ))}
-      {showLabels && (
-        <>
-          <div className="sp-side-heading">Contribute</div>
-          {CONTRIBUTE.map((c) => (
-            <SideTile
-              key={c.label}
-              icon={<img src={c.icon} alt="" />}
-              label={c.label}
-              showLabels={true}
-              onClick={() => nav.push(c.page)}
-            />
-          ))}
-        </>
-      )}
+
+      <div className="sp-side-divider" />
+      {showLabels && <div className="sp-side-heading">Contribute</div>}
+      {CONTRIBUTE_ACTIONS.map((c) => (
+        <SideTile
+          key={c.label}
+          icon={<img src={c.icon} alt="" />}
+          label={c.label}
+          showLabels={showLabels}
+          onClick={() => nav.push(c.page)}
+        />
+      ))}
     </nav>
   );
 }

@@ -1,153 +1,68 @@
 /// Ports of lib/core/platform/google_authenticator_web.dart and
 /// lib/features/auth/data/datasources/auth_remote_datasource.dart.
-import { BACKEND_URL, GOOGLE_CLIENT_ID, MOCK_BACKEND } from "../theme/constants";
+///
+/// OAuth is now fully server-side. Clicking "Sign in with Google" redirects
+/// the browser to the backend, which handles the Ueberauth OAuth flow and
+/// issues a JWT stored in an HttpOnly cookie on success. The JWT is never
+/// accessible to JavaScript — the browser sends the cookie automatically on
+/// every API call that uses `credentials: "include"`.
+import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockAuth } from "../api/mock";
 import { secureStore } from "../services/storage";
 import type { User } from "../types";
 
-interface GisTokenResponse {
-  access_token?: string;
-  error?: string;
-}
-
-interface GisTokenClient {
-  requestAccessToken: () => void;
-}
-
-interface GisGlobal {
-  accounts?: {
-    oauth2?: {
-      initTokenClient: (config: {
-        client_id: string;
-        scope: string;
-        callback: (response: GisTokenResponse) => void;
-        error_callback?: () => void;
-      }) => GisTokenClient;
-      revoke: (accessToken: string) => void;
-    };
-  };
-}
-
-function gis(): GisGlobal | undefined {
-  return (window as unknown as { google?: GisGlobal }).google;
-}
-
-let lastAccessToken: string | null = null;
-
-/// Google Identity Services OAuth2 token client — same as the Flutter web app.
-async function googleAccessToken(): Promise<string | null> {
-  if (!gis()) {
-    throw new Error(
-      "Google Identity Services failed to load. Check the network and that " +
-        "the GIS script tag is present in index.html.",
-    );
-  }
-  if (GOOGLE_CLIENT_ID === "") {
-    throw new Error("GOOGLE_CLIENT_ID was not provided at build time.");
-  }
-  return new Promise<string | null>((resolve) => {
-    let settled = false;
-    const finish = (token: string | null) => {
-      if (!settled) {
-        settled = true;
-        lastAccessToken = token;
-        resolve(token);
-      }
-    };
-    const client = gis()!.accounts!.oauth2!.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: "email profile",
-      callback: (response) => {
-        if (response.error != null) {
-          finish(null);
-          return;
-        }
-        finish(response.access_token ?? null);
-      },
-      // Fires when the popup is closed or blocked outright.
-      error_callback: () => finish(null),
-    });
-    client.requestAccessToken();
-  });
-}
-
 export const authDataSource = {
+  /// Checks authentication state by pinging the backend with the session
+  /// cookie. Returns a sentinel string on success (the JWT itself lives only
+  /// in the HttpOnly cookie), or null when not authenticated.
   async checkAuth(): Promise<string | null> {
     if (MOCK_BACKEND) return mockAuth.checkAuth();
     try {
-      const token = secureStore.getToken();
-      if (token == null) return null;
-
       if (!navigator.onLine) {
-        if (jwtIsExpired(token)) {
-          secureStore.deleteToken();
-          return null;
-        }
-        return token;
+        // Offline: return a sentinel if we have cached user data, else null.
+        return secureStore.getUserData() != null ? "authenticated" : null;
       }
 
-      // Token verification against the backend, exactly like the Flutter app.
-      const authed = await fetch(`${BACKEND_URL}/api/ping`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(`${BACKEND_URL}/api/ping`, {
+        credentials: "include",
       });
-      if (authed.status === 401 || authed.status === 403) {
-        secureStore.deleteToken();
+      if (res.status === 401 || res.status === 403) {
+        // If we had cached user data the session expired (vs a first-time
+        // visit). Notify the global handler so the snackbar appears.
+        if (secureStore.getUserData() != null) {
+          window.dispatchEvent(new CustomEvent("unauthorized"));
+        }
+        secureStore.deleteUserData();
         return null;
       }
-      if (authed.status !== 200) {
-        throw new Error(`Token verification failed: ${authed.status}`);
+      if (res.status !== 200) {
+        throw new Error(`Auth check failed: ${res.status}`);
       }
-      return token;
+      return "authenticated";
     } catch (e) {
       throw new Error(String(e));
     }
   },
 
+  /// Initiates the server-side OAuth redirect. The browser navigates to the
+  /// backend which handles the full Ueberauth Google OAuth flow and then
+  /// redirects back to the SPA with the JWT stored in an HttpOnly cookie.
+  /// This function does not return (the page navigates away).
   async signInWithGoogle(): Promise<string | null> {
     if (MOCK_BACKEND) return mockAuth.signInWithGoogle();
-    const accessToken = await googleAccessToken();
-    if (accessToken == null) return null;
-
-    const res = await fetch(`${BACKEND_URL}/auth/google`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ access_token: accessToken }),
-    });
-    const responseBody = (await res.json()) as Record<string, unknown>;
-
-    if (responseBody["success"] === true && responseBody["data"] != null) {
-      const userData = responseBody["data"] as Record<string, unknown>;
-      const jwt = userData["token"] as string;
-      secureStore.setToken(jwt);
-      try {
-        secureStore.setUserData({
-          id: userData["id"] as number,
-          name: userData["name"] as string,
-          enrollmentNumber:
-            (userData["enrollment_number"] as number | null) ?? 0,
-          googleId: userData["google_id"] as string,
-          email: userData["email"] as string,
-          avatar: "",
-        });
-      } catch {
-        // Non-fatal: user-info endpoint will cache it on first load.
-      }
-      return jwt;
-    }
-
-    throw new Error(
-      ((responseBody["error"] ?? "Authentication failed") as string),
-    );
+    window.location.href = `${BACKEND_URL}/auth/google/web`;
+    // The page is navigating away; this line is never reached in real mode.
+    return null;
   },
 
+  /// Calls the backend logout endpoint, which drops the session and clears
+  /// the x-auth-token cookie, then removes cached user data from localStorage.
   async logout(): Promise<void> {
     if (MOCK_BACKEND) return mockAuth.logout();
     try {
-      if (lastAccessToken != null && gis()) {
-        gis()!.accounts!.oauth2!.revoke(lastAccessToken);
-        lastAccessToken = null;
-      }
-      secureStore.deleteToken();
+      await fetch(`${BACKEND_URL}/auth/logout`, {
+        credentials: "include",
+      });
       secureStore.deleteUserData();
     } catch (e) {
       throw new Error(String(e));
@@ -155,10 +70,9 @@ export const authDataSource = {
   },
 
   /// Port of getCurrentUser — /api/user-info with offline cache fallback.
+  /// The cookie is included automatically via credentials: "include".
   async getCurrentUser(): Promise<User> {
     if (MOCK_BACKEND) return mockAuth.getCurrentUser();
-    const token = secureStore.getToken();
-    if (token == null) throw new Error("No token found");
 
     if (!navigator.onLine) {
       const cachedUser = secureStore.getUserData();
@@ -167,7 +81,7 @@ export const authDataSource = {
     }
 
     const res = await fetch(`${BACKEND_URL}/api/user-info`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     });
     const resBody = (await res.json()) as Record<string, unknown>;
     if (res.status !== 200) {
@@ -180,28 +94,17 @@ export const authDataSource = {
     if (resBody == null || resBody["data"] == null) {
       throw new Error("No user found");
     }
-    const data = resBody["data"] as Record<string, unknown>;
+    const data = resBody["data"] as import("../types").UserResponseDTO;
     const user: User = {
-      id: data["id"] as number,
-      name: data["name"] as string,
-      enrollmentNumber: (data["enrollment_number"] as number | null) ?? 0,
-      googleId: data["google_id"] as string,
-      email: data["email"] as string,
-      avatar: (data["avatar"] as string | null) ?? "",
+      id: data.id,
+      name: data.name,
+      googleId: data.google_id,
+      email: data.email,
+      avatar: data.avatar,
+      isAdmin: data.is_admin,
     };
     secureStore.setUserData(user);
     return user;
   },
 };
 
-function jwtIsExpired(token: string): boolean {
-  try {
-    const part = token.split(".")[1];
-    if (part == null) return true;
-    const payload = JSON.parse(atob(part)) as { exp?: number };
-    if (payload.exp == null) return false;
-    return Date.now() >= payload.exp * 1000;
-  } catch {
-    return false;
-  }
-}

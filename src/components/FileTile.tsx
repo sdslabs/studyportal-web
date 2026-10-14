@@ -45,8 +45,14 @@ export function FileTile({
         if (opened) {
           await store.setRecent(file);
         }
-      } catch {
-        /* (false, false): nothing to do */
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("NoSuchKey") || msg.includes("not found on storage server") || msg.includes("not exist on storage server") || msg.includes("not found in storage")) {
+          snackbar(`File unavailable: "${file.name}" was not found on storage server. You can report this file.`);
+        } else {
+          const cleanMsg = msg.replace(/^Error:\s*/i, "").trim();
+          snackbar(cleanMsg || "Unable to open file. Please try again.");
+        }
       }
     } else {
       snackbar("A file is already downloading");
@@ -63,7 +69,14 @@ export function FileTile({
       await store.setRecent(file);
       void store.getDownloads(); // refreshDownloads()
     } else {
-      snackbar(`Download failed: ${result.message}`);
+      const cleanMsg = result.message
+        ? result.message
+            .replace(/^Error:\s*/i, "")
+            .replace(/^Failed to download file:\s*/i, "")
+            .replace(/^TypeError:\s*/i, "")
+            .trim()
+        : "Unable to download file";
+      snackbar(`Download failed: ${cleanMsg || "Please check your connection and try again"}`);
     }
   }
 
@@ -76,22 +89,23 @@ export function FileTile({
           : "Bookmark added successfully",
       );
     } else {
-      snackbar(
-        `${isBookmarked ? "Failed to remove bookmark" : "Failed to bookmark"}: ${result.message}`,
-      );
+      const msg =
+        result.message.includes("Too many requests") || result.message.includes("429")
+          ? "Too many requests. Please wait a moment and try again."
+          : `${isBookmarked ? "Failed to remove bookmark" : "Failed to bookmark"}: ${result.message.replace(/^Error:\s*/, "")}`;
+      snackbar(msg);
     }
   }
 
   return (
     <div className="sp-file-tile" onClick={() => void openFile()}>
       <FileIcons fileType={file.type} />
-      <span className="file-meta">
-        <span className="file-name">{file.name}</span>
+      <div className="file-meta">
+        <span className="file-name" title={file.name}>{file.name}</span>
         {showCourse && file.courseCode !== "" && (
           <span className="file-course">{file.courseCode}</span>
         )}
-      </span>
-      <span className="spacer" />
+      </div>
       <div className="sp-popup-anchor">
         <button
           className="sp-dots-btn"

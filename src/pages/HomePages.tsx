@@ -18,34 +18,56 @@ import { CourseCard } from "../components/Cards";
 import { FileTabs } from "../components/FileTabs";
 import { FileTile } from "../components/FileTile";
 import { ErrorOutlineIcon } from "../components/icons";
-import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
+import { GlobalSearch } from "../components/nav/GlobalSearch";
 
-/** Inner-page heading: back button + breadcrumb trail + page title.
- *  `trail` lists ancestors after Home; the current page closes it. */
+/** Inner-page heading: back button + optional context subtitle + page title.
+ *  Replaces redundant, broken breadcrumbs with a clean, accessible page header. */
 export function PageHead({
   title,
+  subtitle,
   trail,
+  action,
+  onBack,
 }: {
   title: React.ReactNode;
+  subtitle?: React.ReactNode;
   trail?: string[];
+  action?: React.ReactNode;
+  onBack?: () => void;
 }) {
   const nav = useDestinationNav();
-  const items = [
-    { label: "Home", onClick: () => nav.pop() },
-    ...(trail ?? []).map((label) => ({ label })),
-  ];
+  const handleBack = onBack ?? nav.pop;
+  const sub = subtitle ?? (trail && trail.length > 1 ? trail[0] : undefined);
+
   return (
-    <div style={{ marginBottom: 20 }}>
-      <div className="sp-pagehead">
-        <button className="sp-back-btn" onClick={nav.pop} aria-label="Back">
-          <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-          </svg>
-        </button>
-        <Breadcrumbs items={items} />
+    <div className="sp-pagehead-bar">
+      <button
+        type="button"
+        className="sp-back-btn"
+        onClick={handleBack}
+        aria-label="Go back"
+      >
+        <svg
+          width={22}
+          height={22}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+      </button>
+      <div className="sp-pagehead-content">
+        {sub && <span className="sp-pagehead-subtitle">{sub}</span>}
+        <h1 className="sp-page-title">{title}</h1>
       </div>
-      <span className="sp-page-title">{title}</span>
+      {action != null && <div className="sp-pagehead-action">{action}</div>}
     </div>
   );
 }
@@ -144,40 +166,19 @@ export function HomePage() {
   const firstName = user != null ? user.name.split(" ")[0] : null;
 
   return (
-    <div className="sp-page">
-      <div
-        style={{
-          display: "flex",
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-          gap: 20,
-          flexWrap: "wrap",
-          marginBottom: 28,
-        }}
-      >
-        <div>
-          <div className="sp-page-title">
-            {firstName != null ? `Good to see you, ${firstName}` : "Home"}
-          </div>
-          <div className="sp-page-subtitle">
-            Your pinned courses and study material at one place.
-          </div>
+    <div className="sp-page sp-home-page">
+      <div className="sp-page-header sp-home-head">
+        <div className="sp-page-title sp-mobile-title">Home</div>
+        <div className="sp-page-title sp-desktop-title">
+          {firstName != null ? `Good to see you, ${firstName}` : "Home"}
         </div>
-        <div className="sp-home-actions">
-          <button className="sp-btn-primary" onClick={() => nav.push({ type: "upload" })}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" />
-            </svg>
-            Upload files
-          </button>
-          <button
-            className="sp-btn-primary"
-            style={{ background: "transparent", color: "var(--sp-royal-blue)", border: "1px solid var(--sp-stroke-grey)" }}
-            onClick={() => nav.push({ type: "request" })}
-          >
-            Request material
-          </button>
+        <div className="sp-page-subtitle">
+          Your pinned courses and study material at one place.
         </div>
+      </div>
+
+      <div className="sp-mobile-global-search">
+        <GlobalSearch placeholder="Search departments, courses or files..." />
       </div>
 
       <PinnedSection onTap={() => nav.push({ type: "seeAllPinned" })} />

@@ -61,7 +61,11 @@ function highlight(text: string, q: string) {
   );
 }
 
-export function GlobalSearch() {
+export function GlobalSearch({
+  placeholder,
+}: {
+  placeholder?: string;
+} = {}) {
   const store = useStore();
   const nav = useDestinationNav();
   const [query, setQuery] = useState("");
@@ -91,28 +95,63 @@ export function GlobalSearch() {
     if (q.length < 2 || catalog == null)
       return [] as { title: string; hits: Hit[] }[];
 
-    const courses: Hit[] = [];
+    const scoredCourses: { score: number; course: Course }[] = [];
     for (const c of catalog.courses) {
-      if (
-        c.courseCode.toLowerCase().includes(q) ||
-        c.courseName.toLowerCase().includes(q)
-      ) {
-        courses.push({ kind: "course", course: c });
-        if (courses.length >= 6) break;
+      const code = c.courseCode.toLowerCase();
+      const name = c.courseName.toLowerCase();
+      let score = -1;
+      if (code.startsWith(q)) {
+        score = 1;
+      } else if (code.includes(q)) {
+        score = 2;
+      } else if (name.startsWith(q)) {
+        score = 3;
+      } else if (name.includes(` ${q}`) || name.includes(`(${q}`)) {
+        score = 4;
+      } else if (name.includes(q)) {
+        score = 5;
       }
-    }
-    const branches: Hit[] = [];
-    for (const b of catalog.branches) {
-      if (
-        b.name.toLowerCase().includes(q) ||
-        b.department.toLowerCase().includes(q)
-      ) {
-        branches.push({ kind: "branch", branch: b });
-        if (branches.length >= 4) break;
-      }
-    }
 
-    const seen = new Set<number>();
+      if (score > 0) {
+        scoredCourses.push({ score, course: c });
+      }
+    }
+    scoredCourses.sort(
+      (a, b) => a.score - b.score || a.course.courseCode.localeCompare(b.course.courseCode),
+    );
+    const courses: Hit[] = scoredCourses
+      .slice(0, 6)
+      .map((sc) => ({ kind: "course", course: sc.course }));
+
+    const scoredBranches: { score: number; branch: Branch }[] = [];
+    for (const b of catalog.branches) {
+      const name = b.name.toLowerCase();
+      const dept = b.department.toLowerCase();
+      let score = -1;
+      if (name.startsWith(q)) {
+        score = 1;
+      } else if (name.includes(q)) {
+        score = 2;
+      } else if (dept.startsWith(q)) {
+        score = 3;
+      } else if (dept.includes(` ${q}`)) {
+        score = 4;
+      } else if (dept.includes(q)) {
+        score = 5;
+      }
+
+      if (score > 0) {
+        scoredBranches.push({ score, branch: b });
+      }
+    }
+    scoredBranches.sort(
+      (a, b) => a.score - b.score || a.branch.name.localeCompare(b.branch.name),
+    );
+    const branches: Hit[] = scoredBranches
+      .slice(0, 4)
+      .map((sb) => ({ kind: "branch", branch: sb.branch }));
+
+    const seen = new Set<string>();
     const files: Hit[] = [];
     const pools = [
       store.recentFiles.status === "loaded" ? store.recentFiles.data : [],
@@ -151,16 +190,17 @@ export function GlobalSearch() {
     setOpen(false);
     setQuery("");
     inputRef.current?.blur();
+    // Switch to Explore tab (tab 1) where courses and departments live
     if (hit.kind === "course") {
-      nav.push({ type: "filesList", courseCode: hit.course.courseCode });
+      nav.switchTab(1, { type: "filesList", courseCode: hit.course.courseCode });
     } else if (hit.kind === "branch") {
-      nav.push({
+      nav.switchTab(1, {
         type: "courseList",
         branchId: hit.branch.id,
         branchName: hit.branch.name,
       });
     } else {
-      nav.push({ type: "filesList", courseCode: hit.file.courseCode });
+      nav.switchTab(1, { type: "filesList", courseCode: hit.file.courseCode });
     }
   }
 
@@ -205,7 +245,7 @@ export function GlobalSearch() {
         <input
           ref={inputRef}
           value={query}
-          placeholder="Search departments, courses or files"
+          placeholder={placeholder ?? "Search departments, courses or files..."}
           aria-label="Search StudyPortal"
           onChange={(e) => {
             setQuery(e.target.value);

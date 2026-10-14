@@ -38,45 +38,48 @@ export function ProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userState.status]);
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
   if (store.user.status === "loaded") {
     const user = store.user.data;
+    const initial = user.name.trim().charAt(0).toUpperCase() || "A";
     return (
-      <div className="sp-page">
-        <div style={{ marginBottom: 28 }}>
-          <div className="sp-page-title">Profile</div>
-          <div className="sp-page-subtitle">
-            Your account and everything you contribute.
-          </div>
-        </div>
-        <div className="sp-profile-layout">
-          <div>
-            <div className="sp-profile-hero">
-              <div className="sp-circle-avatar">
-                {user.avatar !== "" ? (
-                  <img src={user.avatar} alt="" />
-                ) : (
-                  <svg
-                    width={40}
-                    height={40}
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="person-fallback"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                  </svg>
-                )}
-              </div>
-              <div className="sp-profile-id">
-                <div className="name">{user.name}</div>
-                <div className="email">{user.email}</div>
-                <span className="enrollment">
-                  Enrollment {user.enrollmentNumber}
-                </span>
-              </div>
+      <div className="sp-page sp-profile-page">
+        {/* Peach banner header: full width! */}
+        <div className="sp-profile-banner">
+          <img
+            src="/svgs/profile_background.svg"
+            alt=""
+            className="sp-profile-bg-svg"
+          />
+          <div className="sp-profile-banner-inner">
+            <div className="sp-profile-circle-avatar">
+              {user.avatar !== "" && !avatarFailed ? (
+                <img
+                  src={user.avatar}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <span className="sp-profile-initial">{initial}</span>
+              )}
+            </div>
+            <div className="sp-profile-details">
+              <div className="sp-profile-name">{user.name.toUpperCase()}</div>
+              <div className="sp-profile-email">{user.email}</div>
             </div>
           </div>
-          <ActionButtons />
+        </div>
+
+        {/* Content container: action buttons + footer, centered! */}
+        <div className="sp-profile-container">
+          <div className="sp-profile-actions-wrapper">
+            <ActionButtons />
+            <div className="sp-profile-sdslabs-footer">
+              <img src="/svgs/sdslabs.svg" alt="Made with ❤️ by SDSLabs" />
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -238,7 +241,27 @@ function Dropdown<T>({
   error?: string | null;
   onChange: (v: T) => void;
 }) {
-  const index = value == null ? -1 : options.findIndex((o) => o.value === value);
+  const index =
+    value == null
+      ? -1
+      : options.findIndex((o) => {
+          if (o.value === value) return true;
+          if (
+            typeof o.value === "object" &&
+            o.value != null &&
+            typeof value === "object" &&
+            value != null
+          ) {
+            const v1 = o.value as Record<string, unknown>;
+            const v2 = value as Record<string, unknown>;
+            if (v1.id != null && v2.id != null) return v1.id === v2.id;
+            if (v1.courseCode != null && v2.courseCode != null)
+              return v1.courseCode === v2.courseCode;
+            if (v1.name != null && v2.name != null)
+              return v1.name === v2.name;
+          }
+          return false;
+        });
   return (
     <div>
       <div className="sp-select-wrapper">
@@ -319,7 +342,7 @@ function UploadPageInner() {
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedRequestName, setSelectedRequestName] = useState("None");
-  const [selectedRequestId, setSelectedRequestId] = useState<number | null>(null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [fileType, setFileType] = useState<FileType>("notes");
   const [description, setDescription] = useState("");
   const [coursesState, setCoursesState] = useState<Loadable<Course[]>>({
@@ -328,7 +351,7 @@ function UploadPageInner() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function pickBranch(branchId: number) {
+  function pickBranch(branchId: string) {
     setCoursesState({ status: "loading" });
     void remoteDataSource
       .fetchCourses(branchId)
@@ -397,7 +420,7 @@ function UploadPageInner() {
     setUploading(true);
     try {
       const { s3Url, fileId } = await remoteDataSource.uploadFile({
-        id: 0, // arbitrary, unused
+        id: "", // arbitrary placeholder, not sent to server
         name: pickedFile.name.trim(),
         courseCode: selectedCourse.courseCode,
         s3Url: "",
@@ -415,6 +438,7 @@ function UploadPageInner() {
         status: "",
         description: description.trim(),
         type: fileType,
+        requestId: selectedRequestId,
         bytes: pickedFile.bytes,
       });
       await remoteDataSource.uploadFileComplete(fileId);
@@ -587,40 +611,41 @@ function UploadPageInner() {
                 )}
 
                 <div className="sp-form-label">Select Request</div>
-                <select
-                  className={`sp-select${selectedRequestName === "None" ? " placeholder" : ""}`}
-                  style={{
-                    borderRadius: 8,
-                    boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-                    cursor: selectedCourse != null ? "pointer" : "default",
-                    opacity: selectedCourse != null ? 1 : 0.55,
-                  }}
-                  disabled={selectedCourse == null}
-                  value={
-                    pendingActivities.some((a) => a.name === selectedRequestName)
-                      ? selectedRequestName
-                      : "None"
-                  }
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setSelectedRequestName(v);
-                    if (v === "None" || activities.state.status !== "loaded") {
-                      setSelectedRequestId(null);
-                    } else {
-                      const found = activities.state.data.find(
-                        (a) => a.name === v,
-                      );
-                      setSelectedRequestId(found?.id ?? null);
+                <div className="sp-select-wrapper">
+                  <select
+                    className={`sp-select${selectedRequestName === "None" ? " placeholder" : ""}`}
+                    disabled={selectedCourse == null}
+                    value={
+                      pendingActivities.some((a) => a.name === selectedRequestName)
+                        ? selectedRequestName
+                        : "None"
                     }
-                  }}
-                >
-                  <option value="None">None</option>
-                  {pendingActivities.map((a) => (
-                    <option key={a.id} value={a.name}>
-                      {`${a.name} ${a.description}`}
-                    </option>
-                  ))}
-                </select>
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSelectedRequestName(v);
+                      if (v === "None" || activities.state.status !== "loaded") {
+                        setSelectedRequestId(null);
+                      } else {
+                        const found = activities.state.data.find(
+                          (a) => a.name === v,
+                        );
+                        setSelectedRequestId(found?.id ?? null);
+                      }
+                    }}
+                  >
+                    <option value="None">None</option>
+                    {pendingActivities.map((a) => (
+                      <option key={a.id} value={a.name}>
+                        {`${a.name} ${a.description}`}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="sp-select-arrow">
+                    <svg width={28} height={28} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M7 10l5 5 5-5z" />
+                    </svg>
+                  </span>
+                </div>
 
                 <div className="sp-form-label">Select File Type</div>
                 <RequestedFileTabs filetype={setFileType} />
@@ -834,10 +859,19 @@ export function RequestPage() {
 // Activity page
 // ---------------------------------------------------------------------------
 
+type ActivityFilter = "all" | "pending" | "approved" | "rejected";
+
+const ACTIVITY_FILTER_OPTIONS: { id: ActivityFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "pending", label: "Pending" },
+  { id: "approved", label: "Approved" },
+  { id: "rejected", label: "Rejected" },
+];
+
 export function ActivityPage() {
   const nav = useDestinationNav();
   const activities = useLoadable(() => remoteDataSource.getActivities());
-  const [filter, setFilter] = useState<"pending" | "approved">("pending");
+  const [filter, setFilter] = useState<ActivityFilter>("pending");
   const ast = activities.state;
 
   if (ast.status === "initial" || ast.status === "loading") return <Loader />;
@@ -845,7 +879,7 @@ export function ActivityPage() {
   if (ast.status === "failure")
     return (
       <>
-        <PageHead title="Activity" trail={["Profile", "Activity"]} />
+        <PageHead title="Activity" />
         <div className="sp-page" style={{ paddingTop: 0 }}>
           <ConnectivityAwareFailureView
             onRetry={() => void activities.reload()}
@@ -864,33 +898,32 @@ export function ActivityPage() {
     );
 
   const filtered = ast.data
-    .filter((e) => e.status.toLowerCase() === filter)
+    .filter((e) => (filter === "all" ? true : e.status.toLowerCase() === filter))
     .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 
   return (
     <>
-      {/* Loaded activity page keeps the implied leading back arrow. */}
-      <PageHead title="Activity" trail={["Profile", "Activity"]} />
+      <PageHead title="Activity" />
       <div className="sp-page" style={{ paddingTop: 0 }}>
         <div style={{ marginBottom: 18 }}>
           <div className="sp-segmented" role="tablist">
-            {(["pending", "approved"] as const).map((f) => (
+            {ACTIVITY_FILTER_OPTIONS.map((opt) => (
               <button
-                key={f}
+                key={opt.id}
                 role="tab"
-                aria-selected={filter === f}
-                className={`seg${filter === f ? " selected" : ""}`}
-                onClick={() => setFilter(f)}
+                aria-selected={filter === opt.id}
+                className={`seg${filter === opt.id ? " selected" : ""}`}
+                onClick={() => setFilter(opt.id)}
               >
-                {f === "pending" ? "Pending" : "Approved"}
+                {opt.label}
               </button>
             ))}
           </div>
         </div>
         {filtered.length === 0 ? (
           <div className="sp-section-empty">
-            <span className="big">No {filter} activity</span>
-            <span>Uploads and requests you submit will appear here.</span>
+            <span className="big">No {filter === "all" ? "" : filter} activity</span>
+            <span>Uploads, requests, and reports you submit will appear here.</span>
           </div>
         ) : (
           filtered.map((a) => <ActivityCard key={a.id} activity={a} />)
@@ -909,11 +942,33 @@ const STATUS_LABEL: Record<string, string> = {
 
 function ActivityCard({ activity }: { activity: SPActivity }) {
   const status = STATUS_LABEL[activity.status.toLowerCase()] ?? activity.status;
+  const kind = activity.kind ?? "upload";
+
   return (
     <div className="sp-activity-card">
       <FileTypeBox type={fileTypeFromString(activity.type)} />
       <div className="texts">
-        <div className="name">{activity.name}</div>
+        <div className="sp-activity-title-row">
+          <span className="name">{activity.name}</span>
+          <span className={`sp-kind-badge kind-${kind}`}>
+            {kind === "upload" && (
+              <svg width={12} height={12} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" />
+              </svg>
+            )}
+            {kind === "request" && (
+              <svg width={12} height={12} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z" />
+              </svg>
+            )}
+            {kind === "report" && (
+              <svg width={12} height={12} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z" />
+              </svg>
+            )}
+            <span>{kind === "request" ? "Request" : kind === "report" ? "Report" : "Upload"}</span>
+          </span>
+        </div>
         <div className="desc">{activity.description}</div>
       </div>
       <span className={`sp-status-badge ${status}`}>{status}</span>
