@@ -29,6 +29,9 @@ export interface Course {
   courseCode: string;
   courseName: string;
   semester: number;
+  component?: string | null;
+  components?: string[];
+  department?: string;
 }
 
 export interface CourseResponseDTO {
@@ -36,6 +39,9 @@ export interface CourseResponseDTO {
   course_code: string;
   course_name: string;
   semester: number;
+  component?: string | null;
+  components?: string[];
+  department?: string;
 }
 
 /** Local file record. `path`/`bytes` only exist for a picked upload. */
@@ -47,11 +53,15 @@ export interface SPFile {
   status: string;
   description: string;
   type: FileType;
+  year?: number | null;
   courseId?: string;
   userId?: string | null;
   requestId: string | null;
   path?: string;
   bytes?: Uint8Array;
+  sizeBytes?: number;
+  uploadFields?: Record<string, string>;
+  uploadMethod?: string;
 }
 
 export interface FileResponseDTO {
@@ -62,6 +72,7 @@ export interface FileResponseDTO {
   file_status: string;
   file_description: string;
   file_type: string;
+  year?: number | null;
   course_id?: string;
   user_id?: string | null;
   request_id: string | null;
@@ -77,6 +88,7 @@ export function fileFromJson(dto: FileResponseDTO): SPFile {
     status: dto.file_status,
     description: dto.file_description,
     type: fileTypeFromString(dto.file_type),
+    year: dto.year ?? null,
     courseId: dto.course_id,
     userId: dto.user_id,
     path: dto.path,
@@ -93,6 +105,7 @@ export function fileToJson(file: SPFile): FileResponseDTO {
     file_status: file.status,
     file_description: file.description,
     file_type: file.type,
+    year: file.year,
     course_id: file.courseId,
     user_id: file.userId,
     path: file.path,
@@ -108,18 +121,27 @@ export interface SPActivity {
   type: string;
   description: string;
   status: string;
-  userId: string | null;
+  userId?: string | null;
+  userName?: string | null;
+  userEmail?: string | null;
+  isSelf?: boolean;
   kind?: ActivityKind;
+  createdAt?: string;
 }
 
 export interface ActivityResponseDTO {
   id: string;
-  course_code: string;
+  course_code?: string;
+  name?: string;
   type: string;
   description: string;
   status: string;
-  user_id: string | null;
+  user_id?: string | null;
+  user_name?: string | null;
+  user_email?: string | null;
+  is_self?: boolean;
   kind?: ActivityKind;
+  inserted_at?: string;
 }
 
 export type ReportType =

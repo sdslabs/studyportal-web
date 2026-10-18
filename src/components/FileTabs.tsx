@@ -1,6 +1,6 @@
 /// Ports of filter_tab.dart, file_tabs.dart, custom_search_bar.dart,
 /// not_found_box.dart and file_scroll_section.dart.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FileType, SPFile } from "../types";
 import type { Loadable } from "../store/store";
 import { FileTile } from "./FileTile";
@@ -88,13 +88,15 @@ export function NotFoundBox({ screen }: { screen: string }) {
 // ---------------------------------------------------------------------------
 export function FileScrollSection({
   files,
+  emptyMessage = "No files found",
 }: {
   files: React.ReactNode[];
+  emptyMessage?: string;
 }) {
   if (files.length === 0)
     return (
       <div className="sp-file-scroll-section">
-        <div className="sp-file-empty">No files found</div>
+        <div className="sp-file-empty">{emptyMessage}</div>
       </div>
     );
   return (
@@ -131,15 +133,37 @@ export function FileTabs({
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [tab, setTab] = useState(0);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Available academic years for files in the current course
+  const availableYears = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const years = new Set<number>();
+
+    // Add any years present in files
+    for (const f of allFiles) {
+      if (f.year != null && f.year > 1900 && f.year <= currentYear + 1) {
+        years.add(f.year);
+      }
+    }
+
+    // Always include current year and previous 5 years so options are always available
+    for (let y = currentYear; y >= currentYear - 5; y--) {
+      years.add(y);
+    }
+
+    return Array.from(years).sort((a, b) => b - a);
+  }, [allFiles]);
 
   const q = query.trim().toLowerCase();
   const filtered = q === "" ? [] : allFiles.filter((f) => f.name.toLowerCase().includes(q));
 
-  const visibleFiles =
-    tab === 0
-      ? allFiles
-      : allFiles.filter((f) => f.type === TYPE_FILTERS[tab - 1]);
+  const visibleFiles = allFiles.filter((f) => {
+    const matchesType = tab === 0 || f.type === TYPE_FILTERS[tab - 1];
+    const matchesYear = selectedYear === null || f.year === selectedYear;
+    return matchesType && matchesYear;
+  });
 
   return (
     <div>
@@ -175,12 +199,40 @@ export function FileTabs({
                 />
               ))}
             </div>
-            <span className="sp-files-count-badge">
-              {visibleFiles.length} {visibleFiles.length === 1 ? "file" : "files"}
-            </span>
+
+            <div className="sp-file-year-dropdown-container">
+              <div className="sp-dept-select-wrapper">
+                <select
+                  id="sp-file-year-select"
+                  aria-label="Filter files by year"
+                  className={`sp-dept-select sp-file-year-select${selectedYear !== null ? " selected" : ""}`}
+                  value={selectedYear ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedYear(val === "" ? null : Number(val));
+                  }}
+                >
+                  <option value="">All Years</option>
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+                <span className="sp-dept-select-arrow" aria-hidden="true">
+                  <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7 10l5 5 5-5z" />
+                  </svg>
+                </span>
+              </div>
+            </div>
           </div>
+
           {/* IndexedStack semantics: only the selected pane renders. */}
-          <FileScrollSection files={visibleFiles.map(buildTile)} />
+          <FileScrollSection
+            files={visibleFiles.map(buildTile)}
+            emptyMessage={selectedYear ? `No files found for ${selectedYear}` : "No files found"}
+          />
         </>
       )}
 

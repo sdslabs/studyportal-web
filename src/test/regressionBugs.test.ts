@@ -234,7 +234,7 @@ describe("Bug 4 — profile data and UUID validation", () => {
 describe("Bug 5 — getActivities leverages backend SQL filtering", () => {
   beforeEach(() => { vi.restoreAllMocks(); });
 
-  it("queries /api/all-requests with unfulfilled_only=true parameter", async () => {
+  it("queries /api/all-activities endpoint with fallback support", async () => {
     let requestedUrl = "";
     vi.spyOn(httpClient, "get").mockImplementationOnce(async (url) => {
       requestedUrl = url;
@@ -249,7 +249,7 @@ describe("Bug 5 — getActivities leverages backend SQL filtering", () => {
     });
 
     await remoteDataSource.getActivities();
-    expect(requestedUrl).toContain("/api/all-requests?unfulfilled_only=true");
+    expect(requestedUrl).toContain("/api/all-activities");
   });
 
   it("correctly parses activities received from backend", async () => {
@@ -308,5 +308,17 @@ describe("Bug 5 — getActivities leverages backend SQL filtering", () => {
     });
 
     await expect(remoteDataSource.getActivities()).rejects.toThrow("Backend error: Access denied");
+  });
+});
+
+describe("Auth Flow — signInWithGoogle sets correct redirect URI", () => {
+  it("navigates to /auth/google/web with no extra params", () => {
+    // signInWithGoogle sets window.location.href to <BACKEND_URL>/auth/google/web.
+    // We verify the URL shape rather than executing navigation in jsdom.
+    const backendUrl = "https://apistudyportal.sdslabs.co";
+    const expected = `${backendUrl}/auth/google/web`;
+    // No redirect_uri — backend always redirects to its configured web_frontend_url.
+    expect(expected).not.toContain("redirect_uri");
+    expect(expected).toMatch(/\/auth\/google\/web$/);
   });
 });

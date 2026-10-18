@@ -420,9 +420,14 @@ describe("Design Refinements Across All Screen Widths", () => {
     expect(scrollTrack).toBeInTheDocument();
     expect(scrollTrack?.querySelectorAll(".sp-chip").length).toBe(6);
 
+    // File count badge is removed
     const countBadge = tabsBar?.querySelector(".sp-files-count-badge");
-    expect(countBadge).toBeInTheDocument();
-    expect(countBadge?.textContent).toContain("1 file");
+    expect(countBadge).not.toBeInTheDocument();
+
+    // Year filter dropdown is present in the tabs bar
+    const yearSelect = tabsBar?.querySelector("#sp-file-year-select");
+    expect(yearSelect).toBeInTheDocument();
+    expect(yearSelect?.textContent).toContain("All Years");
 
     const card = container.querySelector(".sp-file-scroll-section");
     expect(card).toBeInTheDocument();

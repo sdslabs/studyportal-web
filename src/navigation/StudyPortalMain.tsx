@@ -198,13 +198,18 @@ export function StudyPortalMain({
   const onTap = useCallback(
     (value: number) => {
       const prev = navRef.current;
-      // Tapping any destination tab (Home, Explore, Profile) resets to its root page
-      // and clears any root overlay, ensuring the user is never trapped in a pushed subpage/form.
+      if (
+        prev.currentIndex === value &&
+        prev.stacks[value].length === 1 &&
+        prev.rootStack.length === 0
+      ) {
+        return;
+      }
       commit({
         ...prev,
         currentIndex: value,
         stacks: prev.stacks.map((s, i) =>
-          i === value ? [ROOTS[value]] : s,
+          i === value ? (s.length === 1 ? s : [ROOTS[value]]) : s,
         ),
         rootStack: [],
       });
@@ -279,8 +284,12 @@ export function StudyPortalMain({
     return (
       <div
         key={key}
-        className={`sp-destination${isProfile ? " sp-destination-profile" : ""}`}
-        style={hidden ? { visibility: "hidden" } : undefined}
+        className={`sp-destination${isProfile ? " sp-destination-profile" : ""}${hidden ? " sp-dest-hidden" : ""}`}
+        style={
+          hidden
+            ? { visibility: "hidden", pointerEvents: "none", zIndex: 0 }
+            : { zIndex: 1 }
+        }
         aria-hidden={hidden}
       >
         <div className={`sp-dest-inner${isProfile ? " sp-dest-inner-profile" : ""}`}>

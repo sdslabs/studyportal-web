@@ -11,7 +11,9 @@ import { remoteDataSource } from "../../api/remoteDataSource";
 import { useStore } from "../../store/store";
 import type { Branch, Course, SPFile } from "../../types";
 import { FileIcons } from "../FileIcons";
+import { COMPONENT_BADGE } from "../Cards";
 import { useDestinationNav } from "../../navigation/StudyPortalMain";
+import { useSPSnackbar } from "../../services/snackbar";
 
 interface CourseHit {
   kind: "course";
@@ -234,6 +236,15 @@ export function GlobalSearch({
     }
   }
 
+  const snackbar = useSPSnackbar();
+  const pinnedIds = useMemo(
+    () =>
+      new Set(
+        store.pins.status === "loaded" ? store.pins.data.map((p) => p.id) : [],
+      ),
+    [store.pins],
+  );
+
   let rowIndex = -1;
 
   return (
@@ -292,8 +303,9 @@ export function GlobalSearch({
                     rowIndex += 1;
                     const i = rowIndex;
                     const selected = i === active;
+                    const isPinned = hit.kind === "course" && pinnedIds.has(hit.course.id);
                     return (
-                      <button
+                      <div
                         key={
                           hit.kind === "course"
                             ? `c${hit.course.id}`
@@ -333,13 +345,45 @@ export function GlobalSearch({
                           </span>
                           <span className="sub">
                             {hit.kind === "course"
-                              ? `Semester ${hit.course.semester}`
+                              ? hit.course.component
+                                ? `${COMPONENT_BADGE[hit.course.component]?.label ?? hit.course.component} · ${hit.course.semester === 0 ? "Elective" : `Semester ${hit.course.semester}`}`
+                                : hit.course.semester === 0
+                                  ? "Elective"
+                                  : `Semester ${hit.course.semester}`
                               : hit.kind === "branch"
                                 ? hit.branch.department
                                 : hit.file.courseCode}
                           </span>
                         </span>
-                      </button>
+                        {hit.kind === "course" && (
+                          <button
+                            type="button"
+                            className={`sp-gsearch-pin-btn${isPinned ? " pinned" : ""}`}
+                            title={isPinned ? "Unpin course" : "Pin course"}
+                            aria-label={isPinned ? `Unpin ${hit.course.courseCode}` : `Pin ${hit.course.courseCode}`}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              const res = await store.togglePin(hit.course.id, !isPinned);
+                              if (res.ok) {
+                                snackbar(isPinned ? "Unpinned successfully" : "Pinned successfully");
+                              } else {
+                                const msg =
+                                  res.message.includes("Too many requests") || res.message.includes("429")
+                                    ? "Too many requests. Please wait a moment and try again."
+                                    : `${isPinned ? "Failed to unpin" : "Failed to pin"}: ${res.message.replace(/^Error:\s*/, "")}`;
+                                snackbar(msg);
+                              }
+                            }}
+                          >
+                            <img
+                              src={isPinned ? "/svgs/pin_active.svg" : "/svgs/pin_inactive.svg"}
+                              alt=""
+                              width={16}
+                              height={16}
+                            />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

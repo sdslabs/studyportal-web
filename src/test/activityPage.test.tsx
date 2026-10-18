@@ -20,7 +20,8 @@ const mockActivities: SPActivity[] = [
     type: "notes",
     description: "Lecture notes on regression",
     status: "pending",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "upload",
   },
   {
@@ -29,7 +30,8 @@ const mockActivities: SPActivity[] = [
     type: "pyq",
     description: "Request for 2024 endsem exam paper",
     status: "pending",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "request",
   },
   {
@@ -38,7 +40,8 @@ const mockActivities: SPActivity[] = [
     type: "notes",
     description: "Approved tutorial notes",
     status: "approved",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "upload",
   },
   {
@@ -47,7 +50,8 @@ const mockActivities: SPActivity[] = [
     type: "other",
     description: "Report on broken download link",
     status: "approved",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "report",
   },
   {
@@ -56,7 +60,8 @@ const mockActivities: SPActivity[] = [
     type: "tutorial",
     description: "Low quality scan rejected by moderator",
     status: "rejected",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "upload",
   },
   {
@@ -65,7 +70,8 @@ const mockActivities: SPActivity[] = [
     type: "book",
     description: "Reported invalid copyright violation",
     status: "rejected",
-    userId: "user-1",
+    isSelf: true,
+    userName: "You",
     kind: "report",
   },
 ];
@@ -170,4 +176,76 @@ describe("ActivityPage UX and Feature Suite", () => {
     expect(requestBadges[0]).toHaveTextContent("Request");
     expect(reportBadges[0]).toHaveTextContent("Report");
   });
+
+  it("defaults to 'My Activity' scope and toggles to 'All Activity'", async () => {
+    const mixedActivities: SPActivity[] = [
+      {
+        id: "mine-1",
+        name: "CS-101",
+        type: "notes",
+        description: "My personal notes",
+        status: "pending",
+        isSelf: true,
+        userName: "You",
+        kind: "upload",
+      },
+      {
+        id: "peer-1",
+        name: "EE-101",
+        type: "pyq",
+        description: "Peer question paper",
+        status: "pending",
+        isSelf: false,
+        userName: "Rohan Gupta",
+        kind: "upload",
+      },
+    ];
+
+    vi.spyOn(remoteDataSource, "getActivities").mockResolvedValue(mixedActivities);
+
+    render(<ActivityPage />);
+
+    // Scope segmented buttons exist
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "My Activity" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "All Activity" })).toBeInTheDocument();
+    });
+
+    // Default is 'My Activity'
+    expect(screen.getByRole("tab", { name: "My Activity" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "All Activity" })).toHaveAttribute("aria-selected", "false");
+
+    // Only my activity is shown initially
+    expect(screen.getByText("CS-101")).toBeInTheDocument();
+    expect(screen.queryByText("EE-101")).not.toBeInTheDocument();
+
+    // Check submitter attribution
+    expect(screen.getByText("You")).toBeInTheDocument();
+
+    // Switch to 'All Activity'
+    fireEvent.click(screen.getByRole("tab", { name: "All Activity" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("CS-101")).toBeInTheDocument();
+      expect(screen.getByText("EE-101")).toBeInTheDocument();
+      expect(screen.getByText("Rohan Gupta")).toBeInTheDocument();
+    });
+  });
+
+  it("renders standard PageHead with back navigation and no modal close button", async () => {
+    vi.spyOn(remoteDataSource, "getActivities").mockResolvedValue(mockActivities);
+
+    render(<ActivityPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 1, name: "Activity" })).toBeInTheDocument();
+    });
+
+    // Back button exists (replicates mobile and matches web subpages)
+    expect(screen.getByRole("button", { name: "Go back" })).toBeInTheDocument();
+
+    // No modal cross / close button
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  });
 });
+

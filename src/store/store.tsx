@@ -65,6 +65,10 @@ export function useStore(): StoreValue {
   return v;
 }
 
+export function useOptionalStore(): StoreValue | null {
+  return useContext(StoreContext);
+}
+
 /** Mirrors DownloadFileCubit.isDownloading — one download at a time. */
 let isDownloading = false;
 export function getIsDownloading() {

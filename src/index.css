@@ -94,6 +94,15 @@ html,
 body,
 #root {
   height: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
@@ -459,6 +468,7 @@ button.sp-account-head-btn:hover {
   gap: 12px;
   padding: 8px 16px;
   text-align: left;
+  cursor: pointer;
 }
 .sp-gsearch-item.active {
   background: var(--sp-off-white);
@@ -467,6 +477,37 @@ button.sp-account-head-btn:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  flex: 1;
+}
+.sp-gsearch-pin-btn {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  margin-left: 8px;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: opacity 0.12s ease, background-color 0.12s ease, transform 0.1s ease;
+}
+.sp-gsearch-pin-btn:hover {
+  opacity: 1;
+  background: rgba(32, 40, 76, 0.08);
+  transform: scale(1.1);
+}
+.sp-gsearch-pin-btn.pinned {
+  opacity: 1;
+}
+.sp-gsearch-item:hover .sp-gsearch-pin-btn {
+  opacity: 0.85;
+}
+.sp-gsearch-item:hover .sp-gsearch-pin-btn:hover {
+  opacity: 1;
 }
 .sp-gsearch-item .main {
   font-size: 14px;
@@ -553,7 +594,7 @@ button.sp-account-head-btn:hover {
   border-radius: 10px;
   padding: 11px;
   color: var(--sp-grey);
-  transition: background-color 0.28s cubic-bezier(0.4, 0, 0.2, 1), color 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 .sp-side-tile.with-label {
   justify-content: flex-start;
@@ -573,7 +614,6 @@ button.sp-account-head-btn:hover {
   height: 22px;
   flex-shrink: 0;
   display: block;
-  transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1), filter 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .sp-side-tile:not(.selected) img,
 .sp-side-tile:not(.selected) svg {
@@ -667,6 +707,13 @@ button.sp-account-head-btn:hover {
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--sp-off-white);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sp-destination::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .sp-dest-inner {
   min-height: 100%;
@@ -697,6 +744,14 @@ button.sp-account-head-btn:hover {
   inset: 0;
   z-index: 90;
   background: var(--sp-off-white);
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sp-root-overlay::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .sp-root-overlay .sp-destination {
   position: static;
@@ -811,13 +866,15 @@ button.sp-account-head-btn:hover {
   border: none;
   padding: 0;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  box-shadow: none !important;
 }
 .sp-back-btn:hover {
-  background: rgba(32, 40, 76, 0.08);
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
 }
 .sp-back-btn:active {
-  transform: scale(0.92);
+  transform: none;
 }
 
 /* ---------- AppBar (pushed pages) ---------- */
@@ -842,6 +899,7 @@ button.sp-account-head-btn:hover {
   color: var(--sp-royal-blue);
 }
 .sp-appbar-title {
+  margin: 0;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -868,9 +926,15 @@ button.sp-account-head-btn:hover {
   justify-content: center;
   border-radius: 50%;
   color: var(--sp-royal-blue);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  box-shadow: none !important;
 }
 .sp-appbar-close:hover {
-  background: rgba(32, 40, 76, 0.06);
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
 }
 
 /* ============================================================
@@ -1410,12 +1474,18 @@ button.sp-account-head-btn:hover {
   font-weight: 600;
   font-size: 16px;
   line-height: 1.25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sp-course-card .code .code-text {
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  word-break: break-word;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
 }
 .sp-course-card .name {
   color: rgba(255, 255, 255, 0.85);
@@ -1427,6 +1497,192 @@ button.sp-account-head-btn:hover {
   display: -webkit-box;
   -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
+}
+/* Curriculum component badges on course card */
+.sp-component-badge {
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  width: fit-content;
+}
+
+/* Top-Left Translucent Code Chip (aligned with pin center, left-aligned at left: 16px) */
+.sp-component-badge.sp-badge--top-left {
+  position: absolute;
+  /* Vertically centers at Y = 26px, exactly matching .sp-card-pin (top: 10px, height: 32px -> center = 26px) */
+  top: 16px;
+  left: 16px;
+  height: 20px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  /* Translucent glassy background allowing card wave pattern and background style to show through vaguely */
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  z-index: 2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* Zero hover changes of any kind as requested */
+}
+
+/* Option 2: Micro-Eyebrow Kicker above code (Apple/Linear style) */
+.sp-component-badge.sp-badge--eyebrow {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 3px;
+  line-height: 1;
+  background: transparent;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Option 3: Inline Right-Aligned Code Chip (GitHub/Notion style, right-aligned on code row) */
+.sp-component-badge.sp-badge--inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  /* Translucent glassy background allowing card wave pattern and background style to show through vaguely */
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  pointer-events: auto;
+  /* Zero hover changes of any kind as requested */
+}
+
+/* Interactive Badge Placement Comparison Showcase */
+.sp-showcase-container {
+  background: var(--sp-color-surface, #1e1e24);
+  border: 1px solid var(--sp-color-border, rgba(255, 255, 255, 0.1));
+  border-radius: var(--sp-radius-card, 16px);
+  padding: 20px;
+  margin-bottom: 24px;
+}
+.sp-showcase-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sp-showcase-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.sp-showcase-desc {
+  font-size: 12.5px;
+  color: #a0a0a8;
+  margin-top: 3px;
+}
+.sp-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.sp-showcase-card-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.sp-showcase-card-wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+}
+.sp-showcase-card-wrapper.active {
+  border-color: #6366f1;
+  background: rgba(99, 102, 241, 0.12);
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.25);
+}
+.sp-showcase-card-header {
+  margin-bottom: 12px;
+}
+.sp-showcase-opt-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.sp-showcase-opt-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #818cf8;
+  margin-top: 2px;
+}
+.sp-showcase-opt-desc {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 12px;
+  line-height: 1.35;
+}
+.sp-semester-subtitle {
+  font-size: 11px;
+  color: #8e8e93;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  margin-top: 2px;
+}
+.sp-elective-subsections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.sp-elective-subsection-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8e8e93;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sp-elective-count-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #8e8e93;
+  font-weight: 500;
 }
 
 /* ============================================================
@@ -1488,15 +1744,52 @@ button.sp-account-head-btn:hover {
 }
 .sp-file-tile .file-course {
   display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
   font-size: 12px;
   color: var(--sp-hint-grey);
-  margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.sp-file-tile .file-course-top {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sp-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-file-tile .file-name-sub {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sp-hint-grey);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.sp-file-tile .file-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  min-width: 0;
+}
+.sp-file-year-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  letter-spacing: 0.02em;
 }
 .sp-file-tile .sp-popup-anchor {
   flex-shrink: 0;
@@ -1542,12 +1835,27 @@ button.sp-account-head-btn:hover {
   width: 0;
   height: 0;
 }
-.sp-files-count-badge {
+.sp-file-year-dropdown-container {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: auto;
+  min-width: 115px;
+}
+.sp-file-year-select {
+  height: 36px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--sp-hint-grey);
-  white-space: nowrap;
-  flex-shrink: 0;
+  padding: 0 30px 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--sp-stroke-grey);
+  background: var(--sp-surface);
+  color: var(--sp-royal-blue);
+  box-sizing: border-box;
+}
+.sp-file-year-select.selected {
+  border-color: var(--sp-royal-blue);
+  font-weight: 600;
 }
 .sp-course-grid {
   display: grid;
@@ -1607,7 +1915,7 @@ button.sp-account-head-btn:hover {
 .sp-chip {
   height: 36px;
   min-width: 36px;
-  max-width: 120px;
+  max-width: none;
   padding: 0 16px;
   margin-left: 4px;
   border-radius: 4px;
@@ -1620,6 +1928,8 @@ button.sp-account-head-btn:hover {
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+  box-sizing: border-box;
+  flex-shrink: 0;
   transition:
     background-color 0.12s ease,
     color 0.12s ease,
@@ -1638,6 +1948,127 @@ button.sp-account-head-btn:hover {
 .sp-chip.tab-bar-mode {
   width: auto;
   max-width: none;
+}
+
+/* Year filter bar on files list */
+.sp-file-year-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 16px;
+  flex-wrap: wrap;
+}
+.sp-file-year-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sp-hint-grey, #8e8e93);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sp-file-year-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sp-year-filter-chip {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--sp-stroke-grey, rgba(255, 255, 255, 0.12));
+  background: transparent;
+  color: var(--sp-body-text, #4b5563);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-year-filter-chip:hover {
+  border-color: var(--sp-royal-blue, #4f46e5);
+  color: var(--sp-royal-blue, #4f46e5);
+}
+.sp-year-filter-chip.selected {
+  background: var(--sp-royal-blue, #20284c);
+  border-color: var(--sp-royal-blue, #20284c);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Campus electives toolbar & department dropdown */
+.sp-electives-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+@media (min-width: 768px) {
+  .sp-electives-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+.sp-electives-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-dept-dropdown-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  margin-left: auto;
+}
+.sp-dept-select-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.sp-dept-select {
+  width: 100%;
+  height: 36px;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background: var(--sp-surface);
+  color: var(--sp-royal-blue);
+  border: 1px solid var(--sp-stroke-grey);
+  border-radius: 4px;
+  padding: 0 32px 0 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+body.sp-dark .sp-dept-select {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.sp-dept-select:hover {
+  border-color: var(--sp-royal-blue);
+}
+.sp-dept-select:focus {
+  border-color: var(--sp-royal-blue);
+  box-shadow: 0 0 0 2px rgba(32, 40, 76, 0.12);
+}
+.sp-dept-select-arrow {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--sp-hint-grey, #94a3b8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Segmented control (explore tabs, activity filter) */
@@ -2247,84 +2678,85 @@ button.sp-account-head-btn:hover {
   margin: 0 0 12px;
   display: flex;
   align-items: center;
-  transition: box-shadow 0.15s ease;
 }
 .sp-activity-card:hover {
-  box-shadow: var(--sp-shadow-md);
+  box-shadow: var(--sp-shadow-sm);
 }
 .sp-activity-card .texts {
   flex: 1;
   margin-left: 14px;
   min-width: 0;
 }
-.sp-activity-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .sp-activity-card .name {
   font-size: 14px;
   font-weight: 600;
   color: var(--sp-heading);
-}
-.sp-kind-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 2px 8px;
-  border-radius: 6px;
-  line-height: 1.3;
-  flex-shrink: 0;
-}
-.sp-kind-badge.kind-upload {
-  color: #1d4ed8;
-  background: rgba(37, 99, 235, 0.1);
-  border: 1px solid rgba(37, 99, 235, 0.22);
-}
-.sp-kind-badge.kind-request {
-  color: #b45309;
-  background: rgba(217, 119, 6, 0.1);
-  border: 1px solid rgba(217, 119, 6, 0.22);
-}
-.sp-kind-badge.kind-report {
-  color: #be123c;
-  background: rgba(225, 29, 72, 0.1);
-  border: 1px solid rgba(225, 29, 72, 0.22);
 }
 .sp-activity-card .desc {
   font-size: 13px;
   font-weight: 400;
   color: var(--sp-hint-grey);
   margin-top: 3px;
+  line-height: 1.4;
 }
-.sp-status-badge {
-  margin-left: 12px;
+.sp-activity-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  margin-left: 14px;
   flex-shrink: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: capitalize;
-  border-radius: 999px;
-  padding: 5px 12px;
+  text-align: right;
+}
+.sp-kind-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sp-body-text);
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  line-height: 1.2;
 }
-.sp-status-badge.pending {
-  color: #8a6d1a;
-  background: rgba(196, 148, 22, 0.14);
+.sp-kind-badge svg {
+  color: var(--sp-body-text);
+  flex-shrink: 0;
 }
-.sp-status-badge.approved {
-  color: var(--sp-green);
-  background: rgba(13, 137, 27, 0.1);
+body.sp-dark .sp-kind-badge,
+body.sp-dark .sp-kind-badge svg {
+  color: #e2e8f0;
 }
-.sp-status-badge.rejected {
-  color: var(--sp-red);
-  background: rgba(207, 65, 65, 0.1);
+.sp-activity-submitted-by {
+  font-size: 11.5px;
+  color: var(--sp-hint-grey);
+  white-space: nowrap;
+}
+.sp-activity-submitted-by .submitter {
+  color: var(--sp-body-text);
+  font-weight: 500;
+}
+body.sp-dark .sp-activity-submitted-by .submitter {
+  color: #e2e8f0;
+}
+.sp-activity-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+@media (min-width: 640px) {
+  .sp-activity-controls {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+.sp-activity-scope-segmented {
+  display: inline-flex;
 }
 .sp-activity-filter {
   font-size: 14px;
@@ -2498,6 +2930,9 @@ button.sp-account-head-btn:hover {
 }
 .sp-filter-year-chips .sp-chip {
   margin-left: 0;
+  max-width: none;
+  width: auto;
+  white-space: nowrap;
 }
 .sp-filters-done {
   margin-top: auto;
@@ -3260,11 +3695,14 @@ button.sp-account-head-btn:hover {
     border-color: var(--sp-royal-blue);
   }
 
-  /* Single-row horizontal scrollable tags on mobile matching Flutter TabBar */
+  /* Filter tabs bar on mobile: chips scroll full width, year dropdown neatly placed below right-aligned */
   .sp-filter-tabs-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
     margin: 12px 0 16px 0;
     width: 100%;
-    overflow: hidden;
   }
   .sp-filter-tabs-scroll {
     display: flex;
@@ -3272,7 +3710,7 @@ button.sp-account-head-btn:hover {
     flex-wrap: nowrap;
     width: 100%;
     gap: 8px;
-    padding-bottom: 4px;
+    padding-bottom: 2px;
     scrollbar-width: none;
     -ms-overflow-style: none;
     -webkit-overflow-scrolling: touch;
@@ -3287,8 +3725,23 @@ button.sp-account-head-btn:hover {
     white-space: nowrap;
     margin: 0;
   }
-  .sp-files-count-badge {
-    display: none;
+  .sp-file-year-dropdown-container {
+    display: flex;
+    justify-content: flex-end;
+    align-self: flex-end;
+    width: auto;
+    min-width: 115px;
+  }
+  .sp-file-year-select {
+    height: 36px;
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 0 30px 0 12px;
+    border-radius: 4px;
+    border: 1px solid var(--sp-stroke-grey);
+    background: #ffffff;
+    color: var(--sp-royal-blue);
+    box-sizing: border-box;
   }
 
   /* Search field: 8px rounded corners */

@@ -19,7 +19,13 @@ export function ScrollSection({
   scroll: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState(1);
+  const [columns, setColumns] = useState(() => {
+    if (typeof window === "undefined") return 4;
+    const w = window.innerWidth;
+    if (w < 580) return 2;
+    const contentW = Math.max(300, w - (w >= 1080 ? 300 : 150));
+    return Math.max(2, Math.floor(contentW / (DESIRED_ITEM_WIDTH + MIN_SPACING)));
+  });
 
   // ResponsiveGridList: crossAxisCount = floor(width / (item + spacing)),
   // minimum of one. On mobile phone widths (< 580px), use 2 columns matching Flutter crossAxisCount = 2.
@@ -35,6 +41,7 @@ export function ScrollSection({
       }
     };
     update();
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();

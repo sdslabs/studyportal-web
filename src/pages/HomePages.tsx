@@ -297,7 +297,7 @@ export function SeeAllRecentPage() {
         screen="your recent files"
         allFiles={recentFiles.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} showCourse />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} courseOnTop={true} />
         )}
       />
     </div>
@@ -329,7 +329,7 @@ export function SeeAllBookmarkedPage() {
         screen="your bookmarks"
         allFiles={bookmarks.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={true} showCourse />
+          <FileTile file={file} isBookmarked={true} courseOnTop={true} />
         )}
       />
     </div>
@@ -366,7 +366,7 @@ export function SeeAllDownloadedPage() {
         screen="your downloads"
         allFiles={downloads.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} showCourse />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} courseOnTop={true} />
         )}
       />
     </div>

@@ -49,23 +49,52 @@ export function BranchCard({
     >
       <CardPattern />
       <div className="titles">
-        <div className="code" title={branch.name}>{branch.name}</div>
+        <div className="code" title={branch.name}>
+          <span className="code-text">{branch.name}</span>
+        </div>
         <div className="name" title={branch.department}>{branch.department}</div>
       </div>
     </div>
   );
 }
 
+export const COMPONENT_BADGE: Record<string, { label: string; color: string }> = {
+  PCC:   { label: "Core",           color: "#4f46e5" }, // indigo
+  BSC:   { label: "Foundation",     color: "#0d9488" }, // teal
+  ESC:   { label: "Foundation",     color: "#0d9488" },
+  HSSC:  { label: "Foundation",     color: "#0d9488" },
+  DSC:   { label: "Foundation",     color: "#0d9488" },
+  MC:    { label: "Foundation",     color: "#0d9488" },
+  ESSC:  { label: "Foundation",     color: "#0d9488" },
+  TMI:   { label: "Foundation",     color: "#0d9488" },
+  PEC:   { label: "Dept Elective",  color: "#7c3aed" }, // purple
+  TEB:   { label: "Basket",         color: "#db2777" }, // pink
+  OEC:   { label: "Open Elective",  color: "#059669" }, // emerald
+  HSSEC: { label: "Humanities",     color: "#d97706" }, // amber
+  MSC:   { label: "Minor",          color: "#be123c" }, // rose
+  DHC:   { label: "Honours",        color: "#1d4ed8" }, // blue
+};
+
+export const SILENT_COMPONENTS = new Set(["PCC", "BSC", "ESC", "HSSC", "DSC", "MC", "ESSC", "TMI"]);
+
+export type BadgePlacement = "top-left" | "eyebrow" | "inline";
+
 export function CourseCard({
   course,
   pinned,
   branchColor,
+  showSilentBadge = true,
+  badgePlacement = "inline",
 }: {
   course: Course;
   /** Whether this course currently has a pin. */
   pinned: boolean;
   /** Branch's uniform color (when listed inside a branch page). */
   branchColor?: string;
+  /** When true (e.g. in search or all-electives grid), shows even silent badges */
+  showSilentBadge?: boolean;
+  /** Visual placement option for component badge: "top-left" | "eyebrow" | "inline" */
+  badgePlacement?: BadgePlacement;
 }) {
   const store = useStore();
   const snackbar = useSPSnackbar();
@@ -107,6 +136,13 @@ export function CourseCard({
       ) % SP_CARD_COLORS.length
     ];
 
+  const hasBadge = Boolean(
+    course.component && (showSilentBadge || !SILENT_COMPONENTS.has(course.component)),
+  );
+  const compCode = course.component ?? "";
+  const compLabel = compCode ? (COMPONENT_BADGE[compCode]?.label ?? compCode) : "";
+  const compTooltip = `${compCode} · ${compLabel}`;
+
   return (
     <div
       className="sp-course-card"
@@ -114,6 +150,18 @@ export function CourseCard({
       onClick={() => nav.push({ type: "filesList", courseCode: course.courseCode })}
     >
       <CardPattern />
+
+      {/* Option 1: Top-Left Floating Frosted Glass Pill */}
+      {hasBadge && badgePlacement === "top-left" && (
+        <span
+          className="sp-component-badge sp-badge--top-left"
+          title={compTooltip}
+          data-component={compCode}
+        >
+          {compCode}
+        </span>
+      )}
+
       <button
         className="sp-card-pin"
         style={{ opacity: busy ? 0.5 : 1 }}
@@ -125,8 +173,35 @@ export function CourseCard({
       >
         <img src={pin ? "/svgs/pin_active.svg" : "/svgs/pin_inactive.svg"} alt="" />
       </button>
+
       <div className="titles">
-        <div className="code" title={course.courseCode}>{course.courseCode}</div>
+        {/* Option 2: Micro-Eyebrow Kicker above code */}
+        {hasBadge && badgePlacement === "eyebrow" && (
+          <span
+            className="sp-component-badge sp-badge--eyebrow"
+            title={compTooltip}
+            data-component={compCode}
+          >
+            {compCode} · {compLabel}
+          </span>
+        )}
+
+        <div className="code">
+          <span className="code-text" title={course.courseCode}>
+            {course.courseCode}
+          </span>
+          {/* Option 3: Inline Right-Aligned Code Chip */}
+          {hasBadge && badgePlacement === "inline" && (
+            <span
+              className="sp-component-badge sp-badge--inline"
+              title={compTooltip}
+              data-component={compCode}
+            >
+              {compCode}
+            </span>
+          )}
+        </div>
+
         <div className="name" title={course.courseName}>{course.courseName}</div>
       </div>
     </div>

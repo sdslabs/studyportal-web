@@ -110,6 +110,9 @@ export const remoteDataSource = {
         courseCode: c.course_code,
         courseName: c.course_name,
         semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
       }));
     } catch (e) {
       if (e instanceof ServerException) throw e;
@@ -140,13 +143,16 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchCourses(branchId: string): Promise<Course[]> {
+  async fetchCourses(branchId: string, component?: string): Promise<Course[]> {
     if (MOCK_BACKEND) return mockRemote.fetchCourses(branchId);
 
     try {
+      const query = new URLSearchParams({ branch_id: branchId });
+      if (component) query.set("component", component);
+
       const res = await transport(
         "GET",
-        `${BACKEND_URL}/api/courses/?branch_id=${branchId}`,
+        `${BACKEND_URL}/api/courses/?${query.toString()}`,
         undefined,
         true,
       );
@@ -159,6 +165,42 @@ export const remoteDataSource = {
         courseCode: c.course_code,
         courseName: c.course_name,
         semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
+      }));
+    } catch (e) {
+      if (e instanceof ServerException) throw e;
+      throw new ServerException(String(e));
+    }
+  },
+
+  async fetchCampusElectives(params?: { component?: string; department?: string }): Promise<Course[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchCampusElectives(params);
+
+    try {
+      const query = new URLSearchParams({ campus_electives: "true" });
+      if (params?.component) query.set("component", params.component);
+      if (params?.department) query.set("department", params.department);
+
+      const res = await transport(
+        "GET",
+        `${BACKEND_URL}/api/courses/?${query.toString()}`,
+        undefined,
+        true,
+      );
+      checkStatus(res, 200, "Failed to load campus electives");
+      const responseData = dataEnvelope(res.bodyText);
+      if (responseData["data"] == null)
+        throw new ServerException("No Campus Electives");
+      return (responseData["data"] as CourseResponseDTO[]).map((c) => ({
+        id: c.id,
+        courseCode: c.course_code,
+        courseName: c.course_name,
+        semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
       }));
     } catch (e) {
       if (e instanceof ServerException) throw e;
@@ -289,15 +331,27 @@ export const remoteDataSource = {
   },
 
   /// Ask the backend for a presigned S3 URL for a new upload.
-  async uploadFile(file: SPFile): Promise<{ s3Url: string; fileId: string }> {
+  async uploadFile(file: SPFile): Promise<{
+    s3Url: string;
+    fileId: string;
+    fields?: Record<string, string>;
+    method?: string;
+  }> {
     if (MOCK_BACKEND) return mockRemote.uploadFile(file);
     const endpoint = `${BACKEND_URL}/api/upload-file`;
+    const size =
+      file.sizeBytes ??
+      file.bytes?.byteLength ??
+      (file.bytes ? file.bytes.length : null) ??
+      1024;
     const body = JSON.stringify({
       course_code: file.courseCode,
       filename: file.name,
       description: file.description,
       type: file.type,
+      year: file.year ?? null,
       request_id: file.requestId,
+      size_bytes: size,
     });
     const res = await transport("POST", endpoint, body, true);
     const responseData = dataEnvelope(res.bodyText);
@@ -308,12 +362,21 @@ export const remoteDataSource = {
           "Unknown error") as string,
       );
     }
+    if (res.status === 403) {
+      throw new ServerException(
+        (responseData["reason"] ??
+          responseData["error"] ??
+          "Request not approved for upload") as string,
+      );
+    }
     if (responseData["url"] == null || responseData["id"] == null) {
       throw new ServerException("Failed to upload file. Empty URL or file id");
     }
     return {
       s3Url: responseData["url"] as string,
       fileId: responseData["id"] as string,
+      fields: (responseData["fields"] as Record<string, string>) ?? undefined,
+      method: (responseData["method"] as string) ?? undefined,
     };
   },
 
@@ -328,7 +391,8 @@ export const remoteDataSource = {
     checkStatus(res, 200, "Failed to upload file");
   },
 
-  /// PUT the raw bytes straight to S3.
+  /// Upload the file contents straight to S3.
+  /// Handles both presigned POST (multipart/form-data) and direct PUT.
   async uploadFileToS3Bucket(file: SPFile): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.uploadFileToS3Bucket();
     let bytes: Uint8Array | null | undefined = file.bytes;
@@ -337,12 +401,41 @@ export const remoteDataSource = {
     }
     if (bytes == null) throw new ServerException("No file contents to upload");
 
-    const res = await fetch(file.s3Url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: new Blob([bytes.slice().buffer as ArrayBuffer]),
-    });
-    if (!res.ok) throw new ServerException("Failed to upload file");
+    if (file.uploadFields || file.uploadMethod?.toUpperCase() === "POST") {
+      const formData = new FormData();
+      if (file.uploadFields) {
+        for (const [k, v] of Object.entries(file.uploadFields)) {
+          formData.append(k, v);
+        }
+      }
+      // In AWS S3 presigned POST, the file field MUST be the last field in the form
+      const contentType = file.uploadFields?.["Content-Type"] || "application/pdf";
+      const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: contentType });
+      formData.append("file", blob, file.name);
+
+      const res = await fetch(file.s3Url, {
+        method: "POST",
+        body: formData,
+      });
+      // S3 presigned post responds with 200, 201, or 204 on success
+      if (!res.ok && res.status !== 204 && res.status !== 201) {
+        let details = `HTTP ${res.status}`;
+        try {
+          const text = await res.text();
+          if (text) details += `: ${text}`;
+        } catch {}
+        throw new ServerException(`Failed to upload file to storage (${details})`);
+      }
+    } else {
+      const res = await fetch(file.s3Url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/pdf" },
+        body: new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" }),
+      });
+      if (!res.ok && res.status !== 204 && res.status !== 201) {
+        throw new ServerException(`Failed to upload file (${res.statusText || res.status})`);
+      }
+    }
   },
 
   async fetchRecentFiles(): Promise<SPFile[]> {
@@ -413,12 +506,20 @@ export const remoteDataSource = {
 
   async getActivities(): Promise<SPActivity[]> {
     if (MOCK_BACKEND) return mockRemote.getActivities();
-    const res = await transport(
+    let res = await transport(
       "GET",
-      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
+      `${BACKEND_URL}/api/all-activities`,
       undefined,
       true,
     );
+    if (res.status === 404) {
+      res = await transport(
+        "GET",
+        `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
+        undefined,
+        true,
+      );
+    }
     checkStatus(res, [200, 201], "Failed to fetch activities");
     const responseData = dataEnvelope(res.bodyText);
     if (responseData["status"] !== "received") {
@@ -429,12 +530,15 @@ export const remoteDataSource = {
     const dataList = responseData["data"] as ActivityResponseDTO[];
     return dataList.map((item) => ({
       id: item.id,
-      name: item.course_code,
+      name: item.name ?? item.course_code ?? "Activity",
       type: item.type,
       description: item.description,
       status: item.status,
       userId: item.user_id,
+      userName: item.user_name ?? null,
+      isSelf: item.is_self ?? false,
       kind: item.kind ?? "request",
+      createdAt: item.inserted_at,
     }));
   },
 

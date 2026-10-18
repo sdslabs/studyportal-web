@@ -15,11 +15,14 @@ export function FileTile({
   file,
   isBookmarked,
   showCourse = false,
+  courseOnTop = false,
 }: {
   file: SPFile;
   isBookmarked: boolean;
   /** Shows the course code under the name (lists that mix courses). */
   showCourse?: boolean;
+  /** Shows the course code on top in bold, and filename underneath (Recent style). */
+  courseOnTop?: boolean;
 }) {
   const store = useStore();
   const snackbar = useSPSnackbar();
@@ -101,9 +104,32 @@ export function FileTile({
     <div className="sp-file-tile" onClick={() => void openFile()}>
       <FileIcons fileType={file.type} />
       <div className="file-meta">
-        <span className="file-name" title={file.name}>{file.name}</span>
-        {showCourse && file.courseCode !== "" && (
-          <span className="file-course">{file.courseCode}</span>
+        {courseOnTop && file.courseCode ? (
+          <>
+            <span className="file-course-top" title={file.courseCode}>
+              {file.courseCode}
+            </span>
+            <div className="file-sub-row">
+              <span className="file-name file-name-sub" title={file.name}>
+                {file.name}
+              </span>
+              {file.year != null && (
+                <span className="sp-file-year-badge">{file.year}</span>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="file-name" title={file.name}>{file.name}</span>
+            <div className="file-sub-row">
+              {file.year != null && (
+                <span className="sp-file-year-badge">{file.year}</span>
+              )}
+              {showCourse && file.courseCode !== "" && (
+                <span className="file-course">{file.courseCode}</span>
+              )}
+            </div>
+          </>
         )}
       </div>
       <div className="sp-popup-anchor">

@@ -34,30 +34,36 @@ interface SeedCourse extends Course {
 }
 
 const COURSES: SeedCourse[] = [
-  { id: "c-ma-1", courseCode: "MA-101", courseName: "Calculus & Linear Algebra", semester: 1, branchId: "branch-ma" },
-  { id: "c-ma-2", courseCode: "MA-102", courseName: "Probability & Statistics", semester: 2, branchId: "branch-ma" },
-  { id: "c-ma-3", courseCode: "MA-201", courseName: "Differential Equations", semester: 3, branchId: "branch-ma" },
-  { id: "c-ma-4", courseCode: "MA-202", courseName: "Numerical Methods", semester: 4, branchId: "branch-ma" },
-  { id: "c-ph-5", courseCode: "PH-101", courseName: "Classical Mechanics", semester: 1, branchId: "branch-ph" },
-  { id: "c-ph-6", courseCode: "PH-201", courseName: "Quantum Mechanics I", semester: 3, branchId: "branch-ph" },
-  { id: "c-ph-7", courseCode: "PH-301", courseName: "Solid State Physics", semester: 5, branchId: "branch-ph" },
-  { id: "c-cs-8", courseCode: "CS-201", courseName: "Data Structures & Algorithms", semester: 3, branchId: "branch-cs" },
-  { id: "c-cs-9", courseCode: "CS-202", courseName: "Discrete Mathematics", semester: 4, branchId: "branch-cs" },
-  { id: "c-cs-10", courseCode: "CS-301", courseName: "Operating Systems", semester: 5, branchId: "branch-cs" },
-  { id: "c-cs-11", courseCode: "CS-302", courseName: "Computer Networks", semester: 5, branchId: "branch-cs" },
-  { id: "c-cs-12", courseCode: "CS-401", courseName: "Machine Learning", semester: 7, branchId: "branch-cs" },
-  { id: "c-cs-13", courseCode: "CS-402", courseName: "Compiler Design", semester: 7, branchId: "branch-cs" },
-  { id: "c-ee-14", courseCode: "EE-101", courseName: "Electric Circuits", semester: 1, branchId: "branch-ee" },
-  { id: "c-ee-15", courseCode: "EE-201", courseName: "Signals & Systems", semester: 3, branchId: "branch-ee" },
-  { id: "c-ee-16", courseCode: "EE-301", courseName: "Power Electronics", semester: 5, branchId: "branch-ee" },
-  { id: "c-ee-17", courseCode: "EE-401", courseName: "Control Systems", semester: 7, branchId: "branch-ee" },
-  { id: "c-me-18", courseCode: "ME-101", courseName: "Engineering Drawing", semester: 1, branchId: "branch-me" },
-  { id: "c-me-19", courseCode: "ME-201", courseName: "Thermodynamics", semester: 3, branchId: "branch-me" },
-  { id: "c-me-20", courseCode: "ME-301", courseName: "Fluid Mechanics", semester: 5, branchId: "branch-me" },
-  { id: "c-me-21", courseCode: "ME-401", courseName: "Heat Transfer", semester: 7, branchId: "branch-me" },
-  { id: "c-ce-22", courseCode: "CE-101", courseName: "Engineering Mechanics", semester: 1, branchId: "branch-ce" },
-  { id: "c-ce-23", courseCode: "CE-201", courseName: "Structural Analysis", semester: 3, branchId: "branch-ce" },
-  { id: "c-ce-24", courseCode: "CE-301", courseName: "Geotechnical Engineering", semester: 5, branchId: "branch-ce" },
+  { id: "c-ma-1", courseCode: "MA-101", courseName: "Calculus & Linear Algebra", semester: 1, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-2", courseCode: "MA-102", courseName: "Probability & Statistics", semester: 2, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-3", courseCode: "MA-201", courseName: "Differential Equations", semester: 3, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-4", courseCode: "MA-202", courseName: "Numerical Methods", semester: 4, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ph-5", courseCode: "PH-101", courseName: "Classical Mechanics", semester: 1, branchId: "branch-ph", component: "BSC" },
+  { id: "c-ph-6", courseCode: "PH-201", courseName: "Quantum Mechanics I", semester: 3, branchId: "branch-ph", component: "BSC" },
+  { id: "c-ph-7", courseCode: "PH-301", courseName: "Solid State Physics", semester: 5, branchId: "branch-ph", component: "PCC" },
+  { id: "c-cs-8", courseCode: "CS-201", courseName: "Data Structures & Algorithms", semester: 3, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-9", courseCode: "CS-202", courseName: "Discrete Mathematics", semester: 4, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-10", courseCode: "CS-301", courseName: "Operating Systems", semester: 5, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-11", courseCode: "CS-302", courseName: "Computer Networks", semester: 5, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-12", courseCode: "CS-401", courseName: "Machine Learning", semester: 7, branchId: "branch-cs", component: "PEC" },
+  { id: "c-cs-13", courseCode: "CS-402", courseName: "Compiler Design", semester: 7, branchId: "branch-cs", component: "PCC" },
+  { id: "c-ee-14", courseCode: "EE-101", courseName: "Electric Circuits", semester: 1, branchId: "branch-ee", component: "ESC" },
+  { id: "c-ee-15", courseCode: "EE-201", courseName: "Signals & Systems", semester: 3, branchId: "branch-ee", component: "PCC" },
+  { id: "c-ee-16", courseCode: "EE-301", courseName: "Power Electronics", semester: 5, branchId: "branch-ee", component: "PCC" },
+  { id: "c-ee-17", courseCode: "EE-401", courseName: "Control Systems", semester: 7, branchId: "branch-ee", component: "PEC" },
+  { id: "c-me-18", courseCode: "ME-101", courseName: "Engineering Drawing", semester: 1, branchId: "branch-me", component: "ESC" },
+  { id: "c-me-19", courseCode: "ME-201", courseName: "Thermodynamics", semester: 3, branchId: "branch-me", component: "PCC" },
+  { id: "c-me-20", courseCode: "ME-301", courseName: "Fluid Mechanics", semester: 5, branchId: "branch-me", component: "PCC" },
+  { id: "c-me-21", courseCode: "ME-401", courseName: "Heat Transfer", semester: 7, branchId: "branch-me", component: "PEC" },
+  { id: "c-ce-22", courseCode: "CE-101", courseName: "Engineering Mechanics", semester: 1, branchId: "branch-ce", component: "ESC" },
+  { id: "c-ce-23", courseCode: "CE-201", courseName: "Structural Analysis", semester: 3, branchId: "branch-ce", component: "PCC" },
+  { id: "c-ce-24", courseCode: "CE-301", courseName: "Geotechnical Engineering", semester: 5, branchId: "branch-ce", component: "PCC" },
+  { id: "c-oec-1", courseCode: "MTO-103", courseName: "Materials Engineering Fundamentals", semester: 0, branchId: "branch-me", component: "OEC", components: ["OEC"], department: "Department of Metallurgical & Materials Engineering" },
+  { id: "c-oec-2", courseCode: "HSS-201", courseName: "Economics for Engineers", semester: 0, branchId: "branch-cs", component: "HSSEC", components: ["HSSEC"], department: "Department of Humanities and Social Sciences" },
+  { id: "c-oec-3", courseCode: "MSI-101", courseName: "Fundamentals of Management", semester: 0, branchId: "branch-cs", component: "OEC", components: ["OEC"], department: "Department of Management Studies" },
+  { id: "c-oec-4", courseCode: "CS-451", courseName: "Introduction to Artificial Intelligence", semester: 0, branchId: "branch-cs", component: "OEC", components: ["OEC"], department: "Department of Computer Science & Engineering" },
+  { id: "c-oec-5", courseCode: "EE-391", courseName: "Renewable Energy Systems", semester: 0, branchId: "branch-ee", component: "OEC", components: ["OEC"], department: "Department of Electrical Engineering" },
+  { id: "c-oec-6", courseCode: "MA-209", courseName: "Applied Linear Algebra", semester: 0, branchId: "branch-ma", component: "MSC", components: ["MSC"], department: "Department of Mathematics" },
 ];
 
 let nextCourseId = 25;
@@ -139,7 +145,8 @@ const ACTIVITIES: SPActivity[] = [
     type: "notes",
     description: "Shrinkage Methods in Statistical Learning — full unit notes",
     status: "pending",
-    userId: MOCK_USER.id,
+    userName: MOCK_USER.name,
+    isSelf: true,
     kind: "upload",
   },
   {
@@ -148,7 +155,8 @@ const ACTIVITIES: SPActivity[] = [
     type: "pyq",
     description: "Root Locus PYQ set from 2023 end-sem",
     status: "approved",
-    userId: MOCK_USER.id,
+    userName: MOCK_USER.name,
+    isSelf: true,
     kind: "request",
   },
   {
@@ -157,7 +165,8 @@ const ACTIVITIES: SPActivity[] = [
     type: "tutorial",
     description: "Boundary layer tutorial sheets (scanned) - low quality scan",
     status: "rejected",
-    userId: MOCK_USER.id,
+    userName: "Priya Patel",
+    isSelf: false,
     kind: "upload",
   },
   {
@@ -166,7 +175,8 @@ const ACTIVITIES: SPActivity[] = [
     type: "notes",
     description: "Interpolation & curve fitting worked notes",
     status: "pending",
-    userId: null,
+    userName: "Rohan Gupta",
+    isSelf: false,
     kind: "request",
   },
   {
@@ -175,7 +185,8 @@ const ACTIVITIES: SPActivity[] = [
     type: "book",
     description: "Reported corrupted download link on CLRS Chapter 4",
     status: "approved",
-    userId: MOCK_USER.id,
+    userName: MOCK_USER.name,
+    isSelf: true,
     kind: "report",
   },
   {
@@ -184,8 +195,19 @@ const ACTIVITIES: SPActivity[] = [
     type: "pyq",
     description: "Reported wrong year label on 2022 mid-sem paper",
     status: "rejected",
-    userId: MOCK_USER.id,
+    userName: "Ananya Sen",
+    isSelf: false,
     kind: "report",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000906",
+    name: "CE-101",
+    type: "notes",
+    description: "Engineering Mechanics Truss Analysis handwritten sheets",
+    status: "pending",
+    userName: "Karan Verma",
+    isSelf: false,
+    kind: "upload",
   },
 ];
 
@@ -231,8 +253,30 @@ export const mockRemote = {
     return delay(COURSES.filter((c) => pins.has(c.id)));
   },
 
-  async fetchCourses(branchId: string): Promise<Course[]> {
-    return delay(COURSES.filter((c) => c.branchId === branchId));
+  async fetchCourses(branchId: string, component?: string): Promise<Course[]> {
+    return delay(
+      COURSES.filter(
+        (c) => c.branchId === branchId && (!component || c.component === component),
+      ),
+    );
+  },
+
+  async fetchCampusElectives(params?: { component?: string; department?: string }): Promise<Course[]> {
+    return delay(
+      COURSES.filter(
+        (c) =>
+          (c.components?.includes("OEC") ||
+            c.components?.includes("HSSEC") ||
+            c.components?.includes("MSC") ||
+            c.component === "OEC" ||
+            c.component === "HSSEC" ||
+            c.component === "MSC") &&
+          (!params?.component ||
+            c.component === params.component ||
+            c.components?.includes(params.component)) &&
+          (!params?.department || c.department === params.department),
+      ),
+    );
   },
 
   async fetchFiles(courseCode: string): Promise<SPFile[]> {
@@ -282,7 +326,12 @@ export const mockRemote = {
     onProgress(100);
   },
 
-  async uploadFile(file?: SPFile): Promise<{ s3Url: string; fileId: string }> {
+  async uploadFile(file?: SPFile): Promise<{
+    s3Url: string;
+    fileId: string;
+    fields?: Record<string, string>;
+    method?: string;
+  }> {
     await delay(undefined);
     const fileId = generateUUID();
     if (file) {
@@ -304,6 +353,8 @@ export const mockRemote = {
         description: pendingUpload.description || pendingUpload.name,
         status: "pending",
         userId: MOCK_USER.id,
+        userName: MOCK_USER.name,
+        userEmail: MOCK_USER.email,
         kind: "upload",
       });
       pendingUpload = null;
@@ -319,6 +370,8 @@ export const mockRemote = {
       description: request.description,
       status: "pending",
       userId: MOCK_USER.id,
+      userName: MOCK_USER.name,
+      userEmail: MOCK_USER.email,
       kind: "request",
     });
     await delay(undefined);
@@ -341,6 +394,8 @@ export const mockRemote = {
       description: request.description ? `Report: ${request.description}` : `Report: Issue on ${request.fileId}`,
       status: "pending",
       userId: MOCK_USER.id,
+      userName: MOCK_USER.name,
+      userEmail: MOCK_USER.email,
       kind: "report",
     });
     await delay(undefined);
