@@ -410,7 +410,10 @@ export function CampusElectivesView() {
                 aria-label="Filter by department"
                 className="sp-dept-select"
                 value={selectedDept ?? ""}
-                onChange={(e) => setSelectedDept(e.target.value || null)}
+                onChange={(e) => {
+                  setSelectedDept(e.target.value || null);
+                  e.currentTarget.blur();
+                }}
               >
                 <option value="">All Departments ({departments.length})</option>
                 {departments.map((dept) => (

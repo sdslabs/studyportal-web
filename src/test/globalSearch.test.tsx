@@ -97,4 +97,28 @@ describe("GlobalSearch Pinning & Features", () => {
       expect(mockSnackbar).toHaveBeenCalledWith("Unpinned successfully");
     });
   });
+
+  it("renders inline SVGs with currentColor for pin buttons", async () => {
+    render(<GlobalSearch />);
+    const input = screen.getByRole("textbox", { name: /search studyportal/i });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "CS" } });
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /pin cs-202/i })).toBeInTheDocument();
+    });
+
+    // Pin button contains inline SVG with currentColor
+    const pinBtn = screen.getByRole("button", { name: /pin cs-202/i });
+    const svg = pinBtn.querySelector("svg");
+    expect(svg).toBeInTheDocument();
+    expect(svg?.getAttribute("fill")).toBe("currentColor");
+
+    // Unpin button also contains inline SVG with currentColor
+    const unpinBtn = screen.getByRole("button", { name: /unpin cs-201/i });
+    const unpinSvg = unpinBtn.querySelector("svg");
+    expect(unpinSvg).toBeInTheDocument();
+    expect(unpinSvg?.getAttribute("fill")).toBe("currentColor");
+  });
 });
+

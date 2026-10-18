@@ -210,6 +210,7 @@ export function FileTabs({
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedYear(val === "" ? null : Number(val));
+                    e.currentTarget.blur();
                   }}
                 >
                   <option value="">All Years</option>
