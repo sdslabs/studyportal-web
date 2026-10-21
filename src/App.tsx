@@ -9,6 +9,7 @@ import {
   type SPPage,
 } from "./navigation/StudyPortalMain";
 import { Loader } from "./components/Loader";
+import { ConnectivityAwareFailureView } from "./components/ConnectivityAwareFailureView";
 import { GoogleAuthPage } from "./pages/GoogleAuthPage";
 import {
   HomePage,
@@ -76,7 +77,7 @@ function renderPage(page: SPPage) {
 
 /// Port of auth_gate.dart: decides login vs app from the auth state.
 function AuthGate() {
-  const { state } = useAuth();
+  const { state, checkAuth } = useAuth();
   const snackbar = useSPSnackbar();
   const [announcedLogout, setAnnouncedLogout] = useState(false);
 
@@ -96,9 +97,20 @@ function AuthGate() {
     return <Loader />;
   }
   if (state.kind === "error") {
-    // Auth check failed — treat as logged out but keep the loader visible
-    // only transiently; the original shows GoogleAuthPage for any non-logged-in state.
-    return <GoogleAuthPage />;
+    return (
+      <ConnectivityAwareFailureView
+        onRetry={() => void checkAuth()}
+        onlineErrorBuilder={() => (
+          <div className="sp-failure-view" role="alert">
+            <div className="column">
+              <h3>Unable to load StudyPortal</h3>
+              <p>{state.error}</p>
+              <button type="button" className="sp-text-btn" onClick={() => void checkAuth()}>Retry</button>
+            </div>
+          </div>
+        )}
+      />
+    );
   }
   if (state.kind === "loggedIn")
     return <StudyPortalMain renderPage={renderPage} />;

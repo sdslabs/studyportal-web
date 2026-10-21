@@ -18,6 +18,7 @@ async function request(
   url: string,
   body?: string,
   authenticated = false,
+  notifyUnauthorized = true,
 ): Promise<SPResponse> {
   const headers: Record<string, string> = {};
   if (body != null) headers["Content-Type"] = "application/json";
@@ -37,13 +38,17 @@ async function request(
     // Any 401 on an authenticated call means the session is gone.
     // Dispatch a global event so AuthContext can reset to loggedOut immediately
     // rather than leaving the user on a broken logged-in screen.
-    if (authenticated && res.status === 401) {
+    if (authenticated && notifyUnauthorized && res.status === 401) {
       window.dispatchEvent(new CustomEvent("unauthorized"));
     }
     if (res.status === 429) {
       window.dispatchEvent(new CustomEvent("ratelimit"));
     }
     return { status: res.status, bodyText: await res.text() };
+  } catch (e) {
+    if (controller.signal.aborted)
+      throw new ServerException("Request timed out. Please try again.");
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -59,8 +64,8 @@ export function rawRequest(
 }
 
 export const httpClient = {
-  get: (url: string, authenticated = false) =>
-    request("GET", url, undefined, authenticated),
+  get: (url: string, authenticated = false, notifyUnauthorized = true) =>
+    request("GET", url, undefined, authenticated, notifyUnauthorized),
   post: (url: string, body?: string, authenticated = false) =>
     request("POST", url, body, authenticated),
   patch: (url: string, body?: string, authenticated = false) =>

@@ -10,6 +10,7 @@ import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockAuth } from "../api/mock";
 import { secureStore } from "../services/storage";
 import type { User } from "../types";
+import { httpClient } from "../api/client";
 
 export const authDataSource = {
   /// Checks authentication state by pinging the backend with the session
@@ -17,31 +18,27 @@ export const authDataSource = {
   /// in the HttpOnly cookie), or null when not authenticated.
   async checkAuth(): Promise<string | null> {
     if (MOCK_BACKEND) return mockAuth.checkAuth();
-    try {
-      if (!navigator.onLine) {
-        // Offline: return a sentinel if we have cached user data, else null.
-        return secureStore.getUserData() != null ? "authenticated" : null;
-      }
-
-      const res = await fetch(`${BACKEND_URL}/api/ping`, {
-        credentials: "include",
-      });
-      if (res.status === 401 || res.status === 403) {
-        // If we had cached user data the session expired (vs a first-time
-        // visit). Notify the global handler so the snackbar appears.
-        if (secureStore.getUserData() != null) {
-          window.dispatchEvent(new CustomEvent("unauthorized"));
-        }
-        secureStore.deleteUserData();
-        return null;
-      }
-      if (res.status !== 200) {
-        throw new Error(`Auth check failed: ${res.status}`);
-      }
-      return "authenticated";
-    } catch (e) {
-      throw new Error(String(e));
+    if (!navigator.onLine) {
+      // Offline: return a sentinel if we have cached user data, else null.
+      return secureStore.getUserData() != null ? "authenticated" : null;
     }
+
+    // Startup owns the unauthenticated result; avoid announcing expiry on a first visit.
+    const res = await httpClient.get(`${BACKEND_URL}/api/ping`, true, false);
+    if (res.status === 401 || res.status === 403) {
+      // If we had cached user data the session expired (vs a first-time
+      // visit). Notify the global handler so the snackbar appears.
+      if (secureStore.getUserData() != null) {
+        window.dispatchEvent(new CustomEvent("unauthorized"));
+      }
+      secureStore.deleteUserData();
+      return null;
+    }
+    if (res.status !== 200) {
+      throw new Error(`Auth check failed: ${res.status}`);
+    }
+    return "authenticated";
+
   },
 
   /// Initiates the server-side OAuth redirect. The browser navigates to the
@@ -59,14 +56,11 @@ export const authDataSource = {
   /// the x-auth-token cookie, then removes cached user data from localStorage.
   async logout(): Promise<void> {
     if (MOCK_BACKEND) return mockAuth.logout();
-    try {
-      await fetch(`${BACKEND_URL}/auth/logout`, {
-        credentials: "include",
-      });
-      secureStore.deleteUserData();
-    } catch (e) {
-      throw new Error(String(e));
-    }
+    const res = await httpClient.get(`${BACKEND_URL}/auth/logout`, true, false);
+    if (res.status !== 200 && res.status !== 204 && res.status !== 401)
+      throw new Error(`Logout failed: ${res.status}`);
+    secureStore.deleteUserData();
+
   },
 
   /// Port of getCurrentUser — /api/user-info with offline cache fallback.
@@ -80,10 +74,9 @@ export const authDataSource = {
       throw new Error("No offline user data found");
     }
 
-    const res = await fetch(`${BACKEND_URL}/api/user-info`, {
-      credentials: "include",
-    });
-    const resBody = (await res.json()) as Record<string, unknown>;
+    const res = await httpClient.get(`${BACKEND_URL}/api/user-info`, true);
+    if (res.status === 401) secureStore.deleteUserData();
+    const resBody = JSON.parse(res.bodyText) as Record<string, unknown>;
     if (res.status !== 200) {
       const errorMsg =
         resBody != null && resBody["error"] != null

@@ -3,7 +3,6 @@
 /// and simulated uploads/downloads so every page stays explorable offline.
 import type { Branch, Course, SPActivity, SPFile, SPRequest, User } from "../types";
 import type { ReportType } from "../types";
-import { prefs } from "../services/storage";
 
 export const MOCK_USER: User = {
   id: "00000000-0000-0000-0000-000000000042",
@@ -432,6 +431,5 @@ export const mockAuth = {
   async logout(): Promise<void> {
     localStorage.removeItem("x-auth-token");
     localStorage.removeItem("cached_user_data");
-    void prefs;
   },
 };

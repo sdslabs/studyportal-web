@@ -1,7 +1,7 @@
 /// Port of lib/features/studymaterial/data/datasources/remote_data_source.dart
 import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockRemote } from "./mock";
-import { prefs, downloadedNames } from "../services/storage";
+import { fileHistory } from "../services/fileHistory";
 import {
   fileFromJson,
   type Branch,
@@ -303,7 +303,7 @@ export const remoteDataSource = {
   },
 
   /// Download the bytes of [file] with progress, hand them to the browser's
-  /// download manager and record the download locally.
+  /// download manager. The store records history for the initiating session.
   async downloadFile(
     file: SPFile,
     onProgress: (progress: number) => void,
@@ -316,14 +316,6 @@ export const remoteDataSource = {
         fileName,
         onProgress,
       });
-      try {
-        const downloads = prefs.getDownloads();
-        const filtered = downloads.filter((f) => f.id !== file.id);
-        filtered.unshift(file);
-        prefs.setDownloads(filtered);
-      } catch (e) {
-        throw new StorageException(String(e));
-      }
     } catch (e) {
       if (e instanceof StorageException) throw e;
       throw new StorageException("Unable to download file. Please check your connection and try again.");
@@ -438,44 +430,20 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchRecentFiles(): Promise<SPFile[]> {
-    try {
-      return prefs.getRecentFiles();
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async fetchRecentFiles(userId: string): Promise<SPFile[]> {
+    return fileHistory.list(userId, "recents");
   },
 
-  async setRecentFiles(file: SPFile): Promise<void> {
-    try {
-      let recentFiles = prefs.getRecentFiles();
-      recentFiles = recentFiles.filter((f) => f.id !== file.id);
-      if (recentFiles.length >= 10) recentFiles = recentFiles.slice(0, 9);
-      recentFiles.unshift(file);
-      prefs.setRecentFiles(recentFiles);
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async setRecentFiles(file: SPFile, userId: string): Promise<void> {
+    await fileHistory.add(userId, "recents", file);
   },
 
-  async removeRecentFiles(file: SPFile): Promise<void> {
-    try {
-      const list = prefs.getRecentFiles();
-      if (list.length === 0) return;
-      prefs.setRecentFiles(list.filter((f) => f.id !== file.id));
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async removeRecentFiles(file: SPFile, userId: string): Promise<void> {
+    await fileHistory.remove(userId, "recents", file.id);
   },
 
-  async fetchDownloads(): Promise<SPFile[]> {
-    try {
-      // The browser has no directory to reconcile against — our own record is
-      // all we have, so the list is advisory.
-      return prefs.getDownloads();
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async fetchDownloads(userId: string): Promise<SPFile[]> {
+    return fileHistory.list(userId, "downloads");
   },
 
   async sendFileRequest(request: SPRequest): Promise<string> {
@@ -649,7 +617,6 @@ export const localFileStore = {
         throw new StorageException("Unable to download file. Please check your internet connection.");
       }
     }
-    await downloadedNames.remember(fileName);
   },
 
   async open({

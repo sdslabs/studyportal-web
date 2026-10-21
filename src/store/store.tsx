@@ -8,12 +8,15 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { remoteDataSource } from "../api/remoteDataSource";
+import { useAuth } from "../auth/AuthContext";
+import { fileHistory } from "../services/fileHistory";
 import { authDataSource } from "../auth/authDataSource";
 import type {
   Course,
@@ -76,6 +79,17 @@ export function getIsDownloading() {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { state: authState } = useAuth();
+  // A new auth state is a new session, even when the token is a sentinel or
+  // the same account signs back in. Old callbacks retain their old session.
+  const session = useMemo(() => ({
+    authenticated: authState.kind === "loggedIn",
+    identity: null as Promise<User> | null,
+    requests: new Map<string, Promise<void>>(),
+    revisions: new Map<string, number>(),
+  }), [authState]);
+  const activeSession = useRef<typeof session | null>(session);
+  const [renderedSession, setRenderedSession] = useState(session);
   const [user, setUser] = useState<Loadable<User>>({ status: "initial" });
   const [pins, setPins] = useState<Loadable<Course[]>>({ status: "initial" });
   const [bookmarks, setBookmarks] = useState<Loadable<SPFile[]>>({
@@ -88,128 +102,155 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     status: "initial",
   });
 
-  // --- GetCurrentUserCubit --------------------------------------------------
-  const getCurrentUser = useCallback(async () => {
-    setUser({ status: "loading" });
-    try {
-      const u = await authDataSource.getCurrentUser();
-      setUser({ status: "loaded", data: u });
-    } catch (e) {
-      setUser({ status: "failure", message: String(e) });
-    }
-  }, []);
+  // Reset before rendering children so an account change never displays the
+  // previous account's data, even for one frame. Never delete persisted history.
+  if (renderedSession !== session) {
+    activeSession.current = session;
+    setRenderedSession(session);
+    setUser({ status: "initial" });
+    setPins({ status: "initial" });
+    setBookmarks({ status: "initial" });
+    setRecentFiles({ status: "initial" });
+    setDownloads({ status: "initial" });
+  }
+  useLayoutEffect(() => {
+    activeSession.current = session;
+    return () => { activeSession.current = null; };
+  }, [session]);
+
+  const isCurrent = useCallback(() =>
+    session.authenticated && activeSession.current === session, [session]);
+  const identity = useCallback(() => {
+    session.identity ??= authDataSource.getCurrentUser();
+    const pending = session.identity;
+    // Allow a failed profile request to be retried.
+    void pending.catch(() => {
+      if (session.identity === pending) session.identity = null;
+    });
+    return pending;
+  }, [session]);
+
+  // Share concurrent reads. A mutation can supersede a read; only the latest
+  // revision in the current session may publish its result.
+  const invalidate = useCallback((key: string) => {
+    session.revisions.set(key, (session.revisions.get(key) ?? 0) + 1);
+    session.requests.delete(key);
+  }, [session]);
+  const load = useCallback(<T,>(
+    key: string,
+    set: React.Dispatch<React.SetStateAction<Loadable<T>>>,
+    fetcher: () => Promise<T>,
+    force = false,
+  ): Promise<void> => {
+    if (!isCurrent()) return Promise.resolve();
+    if (force) invalidate(key);
+    const existing = session.requests.get(key);
+    if (existing) return existing;
+    const revision = session.revisions.get(key) ?? 0;
+    const current = () => isCurrent() && (session.revisions.get(key) ?? 0) === revision;
+    set(prev => prev.status === "loaded" ? prev : { status: "loading" });
+    const pending = (async () => {
+      try {
+        const data = await fetcher();
+        if (current()) set({ status: "loaded", data });
+      } catch (e) {
+        if (current()) set({ status: "failure", message: String(e) });
+      }
+    })();
+    session.requests.set(key, pending);
+    void pending.finally(() => {
+      if (session.requests.get(key) === pending) session.requests.delete(key);
+    });
+    return pending;
+  }, [session, isCurrent, invalidate]);
+
+  const getCurrentUser = useCallback(() =>
+    load("user", setUser, identity), [load, identity]);
 
   // --- FetchPinsCubit -------------------------------------------------------
-  const getPins = useCallback(async () => {
-    setPins((prev) => {
-      if (prev.status === "loaded") return prev; // silent in-place refresh below
-      return { status: "loading" };
-    });
-    try {
-      const result = await remoteDataSource.fetchPins();
-      setPins({ status: "loaded", data: result });
-    } catch (e) {
-      setPins({ status: "failure", message: String(e) });
-    }
-  }, []);
+  const getPins = useCallback(() =>
+    load("pins", setPins, () => remoteDataSource.fetchPins()), [load]);
 
   // --- FetchBookmarksCubit --------------------------------------------------
-  const getBookmarks = useCallback(async () => {
-    setBookmarks((prev) => {
-      if (prev.status === "loaded") return prev;
-      return { status: "loading" };
-    });
-    try {
-      const result = await remoteDataSource.fetchBookmarks();
-      setBookmarks({ status: "loaded", data: result });
-    } catch (e) {
-      setBookmarks({ status: "failure", message: String(e) });
-    }
-  }, []);
+  const getBookmarks = useCallback(() =>
+    load("bookmarks", setBookmarks, () => remoteDataSource.fetchBookmarks()), [load]);
 
-  // --- FetchRecentFilesCubit ------------------------------------------------
-  const getRecentFiles = useCallback(async () => {
-    setRecentFiles({ status: "loading" });
-    try {
-      const result = await remoteDataSource.fetchRecentFiles();
-      setRecentFiles({ status: "loaded", data: result });
-    } catch (e) {
-      setRecentFiles({ status: "failure", message: String(e) });
-    }
-  }, []);
+  // --- Local file history ---------------------------------------------------
+  const getRecentFiles = useCallback(() => load("recents", setRecentFiles, async () => {
+    const u = await identity();
+    return isCurrent() ? remoteDataSource.fetchRecentFiles(u.id) : [];
+  }), [identity, isCurrent, load]);
 
-  // --- FetchDownloadsCubit --------------------------------------------------
-  const getDownloads = useCallback(async () => {
-    setDownloads({ status: "loading" });
-    try {
-      const result = await remoteDataSource.fetchDownloads();
-      setDownloads({ status: "loaded", data: result });
-    } catch (e) {
-      setDownloads({ status: "failure", message: String(e) });
+  const getDownloads = useCallback(() => load("downloads", setDownloads, async () => {
+    const u = await identity();
+    return isCurrent() ? remoteDataSource.fetchDownloads(u.id) : [];
+  }), [identity, isCurrent, load]);
+
+  useEffect(() => {
+    if (session.authenticated) {
+      void getCurrentUser();
+      void getRecentFiles();
+      void getDownloads();
     }
-  }, []);
+  }, [session, getCurrentUser, getRecentFiles, getDownloads]);
 
   // --- AddPinCubit / RemovePinCubit ----------------------------------------
   const togglePin = useCallback(
     async (courseId: string, pin: boolean): Promise<ActionResult> => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
       try {
         if (pin) await remoteDataSource.addPin(courseId);
         else await remoteDataSource.removePin(courseId);
       } catch (e) {
         return { ok: false, message: String(e) };
       }
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
       // Refresh the pin list in place, like _fetchPinsCubit.refreshPins().
-      try {
-        const result = await remoteDataSource.fetchPins();
-        setPins({ status: "loaded", data: result });
-      } catch (e) {
-        setPins({ status: "failure", message: String(e) });
-      }
+      await load("pins", setPins, () => remoteDataSource.fetchPins(), true);
       return { ok: true };
     },
-    [],
+    [isCurrent, load],
   );
 
   // --- AddBookmarkCubit / RemoveBookmarkCubit -------------------------------
   const toggleBookmark = useCallback(
     async (fileId: string, bookmark: boolean): Promise<ActionResult> => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
       try {
         if (bookmark) await remoteDataSource.addBookmark(fileId);
         else await remoteDataSource.removeBookmark(fileId);
       } catch (e) {
         return { ok: false, message: String(e) };
       }
-      try {
-        const result = await remoteDataSource.fetchBookmarks();
-        setBookmarks({ status: "loaded", data: result });
-      } catch (e) {
-        setBookmarks({ status: "failure", message: String(e) });
-      }
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      await load("bookmarks", setBookmarks, () => remoteDataSource.fetchBookmarks(), true);
       return { ok: true };
     },
-    [],
+    [isCurrent, load],
   );
 
   // --- SetRecentFilesCubit / RemoveRecentFilesCubit -------------------------
   const setRecent = useCallback(async (file: SPFile) => {
-    await remoteDataSource.setRecentFiles(file);
+    if (!isCurrent()) return;
     try {
-      const list = await remoteDataSource.fetchRecentFiles();
-      setRecentFiles({ status: "loaded", data: list });
-    } catch {
-      /* keep previous state */
-    }
-  }, []);
+      const u = await identity();
+      if (!isCurrent()) return;
+      await remoteDataSource.setRecentFiles(file, u.id);
+      if (!isCurrent()) return;
+      await load("recents", setRecentFiles, () => remoteDataSource.fetchRecentFiles(u.id), true);
+    } catch { /* History must not prevent opening a file. */ }
+  }, [identity, isCurrent, load]);
 
   const removeRecent = useCallback(async (file: SPFile) => {
-    await remoteDataSource.removeRecentFiles(file);
+    if (!isCurrent()) return;
     try {
-      const list = await remoteDataSource.fetchRecentFiles();
-      setRecentFiles({ status: "loaded", data: list });
-    } catch {
-      /* keep previous state */
-    }
-  }, []);
+      const u = await identity();
+      if (!isCurrent()) return;
+      await remoteDataSource.removeRecentFiles(file, u.id);
+      if (!isCurrent()) return;
+      await load("recents", setRecentFiles, () => remoteDataSource.fetchRecentFiles(u.id), true);
+    } catch { /* Keep previous state when storage is unavailable. */ }
+  }, [identity, isCurrent, load]);
 
   // --- DownloadFileCubit ----------------------------------------------------
   const downloadWithProgress = useCallback(
@@ -217,12 +258,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       file: SPFile,
       onProgress: (p: number) => void,
     ): Promise<ActionResult> => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
       if (isDownloading) return { ok: false, message: "A file is already downloading" };
       isDownloading = true;
       try {
+        const u = await identity();
+        if (!isCurrent()) return { ok: false, message: "Session changed" };
         const url = await remoteDataSource.fetchFile(file.id);
+        if (!isCurrent()) return { ok: false, message: "Session changed" };
         file.s3Url = url;
-        await remoteDataSource.downloadFile(file, onProgress);
+        await remoteDataSource.downloadFile(file, (p) => {
+          if (isCurrent()) onProgress(p);
+        });
+        if (!isCurrent()) return { ok: false, message: "Session changed" };
+        try {
+          await fileHistory.add(u.id, "downloads", file);
+          if (isCurrent()) await load("downloads", setDownloads, () => remoteDataSource.fetchDownloads(u.id), true);
+        } catch { /* A successful transfer remains successful if history fails. */ }
+        if (!isCurrent()) return { ok: false, message: "Session changed" };
         return { ok: true };
       } catch (e) {
         return { ok: false, message: String(e) };
@@ -230,7 +283,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         isDownloading = false;
       }
     },
-    [],
+    [identity, isCurrent, load],
   );
 
   const value = useMemo(

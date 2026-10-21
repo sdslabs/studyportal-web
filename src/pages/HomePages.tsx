@@ -101,66 +101,15 @@ export function HomePage() {
   const store = useStore();
   const nav = useDestinationNav();
 
+  const { getPins, getBookmarks, getRecentFiles, getDownloads } = store;
   useEffect(() => {
-    void store.getPins();
-    void store.getBookmarks();
-    void store.getRecentFiles();
-    void store.getDownloads();
-    // initState semantics: run once per page mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void getPins();
+    void getBookmarks();
+    void getRecentFiles();
+    void getDownloads();
+  }, [getPins, getBookmarks, getRecentFiles, getDownloads]);
 
-  const { pins, recentFiles, bookmarks, downloads } = store;
-
-  if (
-    pins.status === "failure" ||
-    recentFiles.status === "failure" ||
-    bookmarks.status === "failure"
-  ) {
-    return (
-      <div className="sp-page">
-        <ConnectivityAwareFailureView
-          onRetry={() => {
-            void store.getPins();
-            void store.getBookmarks();
-            void store.getRecentFiles();
-            void store.getDownloads();
-          }}
-          onlineErrorBuilder={() => (
-            <div style={{ padding: 16 }}>
-              <ErrorOutlineIcon size={48} style={{ color: "red" }} />
-              <div style={{ marginTop: 16 }}>
-                {pins.status === "failure" && `Pins Error: ${pins.message}`}
-              </div>
-              <div>
-                {recentFiles.status === "failure" &&
-                  `Recent Files Error: ${recentFiles.message}`}
-              </div>
-              <div>
-                {bookmarks.status === "failure" &&
-                  `Bookmarks Error: ${bookmarks.message}`}
-              </div>
-            </div>
-          )}
-        />
-      </div>
-    );
-  }
-
-  if (
-    pins.status === "initial" ||
-    pins.status === "loading" ||
-    recentFiles.status === "initial" ||
-    recentFiles.status === "loading" ||
-    bookmarks.status === "initial" ||
-    bookmarks.status === "loading"
-  ) {
-    return (
-      <div className="sp-page">
-        <Loader />
-      </div>
-    );
-  }
+  const { recentFiles, bookmarks, downloads } = store;
 
   const user = store.user.status === "loaded" ? store.user.data : null;
   const firstName = user != null ? user.name.split(" ")[0] : null;
@@ -185,17 +134,20 @@ export function HomePage() {
       <div style={{ height: 24 }} />
       <RecentSection
         state={recentFiles}
+        onRetry={() => void getRecentFiles()}
         bookmarks={bookmarks}
         onSeeAll={() => nav.push({ type: "seeAllRecent" })}
       />
       <div style={{ height: 24 }} />
       <BookmarkedSection
         state={bookmarks}
+        onRetry={() => void getBookmarks()}
         onSeeAll={() => nav.push({ type: "seeAllBookmarked" })}
       />
       <div style={{ height: 24 }} />
       <DownloadedSection
         state={downloads}
+        onRetry={() => void getDownloads()}
         bookmarks={bookmarks}
         onSeeAll={() => nav.push({ type: "seeAllDownloaded" })}
       />

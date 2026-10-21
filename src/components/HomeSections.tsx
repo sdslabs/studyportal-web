@@ -36,7 +36,7 @@ function SeeAllAction({ onSeeAll }: { onSeeAll?: () => void }) {
 }
 
 export function PinnedSection({ onTap }: { onTap: () => void }) {
-  const pins = useStore().pins;
+  const { pins, getPins } = useStore();
   return (
     <div className="sp-box">
       <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
@@ -51,8 +51,9 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
           <ErrorOutlineIcon size={32} style={{ color: "red" }} />
           <div className="err-title">Unable to load pins</div>
           <div className="err-sub">
-            Connect to the internet to see your pinned items.
+            {pins.message}
           </div>
+          <button type="button" className="sp-text-btn" onClick={() => void getPins()}>Retry pinned courses</button>
         </div>
       )}
       {pins.status === "loaded" &&
@@ -77,6 +78,7 @@ interface ListSectionProps {
   emptyText: string;
   emptyHint?: string;
   failureTitle: string;
+  onRetry?: () => void;
 }
 
 /** Shared body of Recent / Bookmarked / Downloaded sections: up to six file
@@ -86,6 +88,7 @@ function FileListBody({
   emptyText,
   emptyHint,
   failureTitle,
+  onRetry,
   renderTiles,
 }: ListSectionProps & {
   renderTiles: (files: SPFile[]) => React.ReactNode;
@@ -102,6 +105,7 @@ function FileListBody({
         <ErrorOutlineIcon size={32} style={{ color: "red" }} />
         <div className="err-title">{failureTitle}</div>
         <div className="err-sub">{state.message}</div>
+        {onRetry && <button type="button" className="sp-text-btn" onClick={onRetry}>Retry {failureTitle.toLowerCase().replace(/^(error loading|unable to load) /, "")}</button>}
       </div>
     );
 
@@ -120,10 +124,12 @@ export function RecentSection({
   state,
   bookmarks,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   bookmarks: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   const ids = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
@@ -136,6 +142,7 @@ export function RecentSection({
         state={state}
         emptyText="No Recent Files"
         failureTitle="Error loading recent files"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
@@ -155,9 +162,11 @@ export function RecentSection({
 export function BookmarkedSection({
   state,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <div className="sp-box">
@@ -167,6 +176,7 @@ export function BookmarkedSection({
         state={state}
         emptyText="No Bookmarks Yet"
         failureTitle="Unable to load bookmarks"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
@@ -187,10 +197,12 @@ export function DownloadedSection({
   state,
   bookmarks,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   bookmarks: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   const ids = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
@@ -203,6 +215,7 @@ export function DownloadedSection({
         state={state}
         emptyText="No Downloads Yet"
         failureTitle="Error loading downloads"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
