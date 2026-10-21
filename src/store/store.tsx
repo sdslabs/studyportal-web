@@ -15,8 +15,9 @@ import {
   type ReactNode,
 } from "react";
 import { remoteDataSource } from "../api/remoteDataSource";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth, useOptionalAuth } from "../auth/AuthContext";
 import { fileHistory } from "../services/fileHistory";
+import { withDeadline } from "../services/deadline";
 import { authDataSource } from "../auth/authDataSource";
 import type {
   Course,
@@ -58,6 +59,7 @@ interface StoreValue {
     file: SPFile,
     onProgress: (p: number) => void,
   ): Promise<ActionResult>;
+  cancelDownload(): void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -89,6 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     revisions: new Map<string, number>(),
   }), [authState]);
   const activeSession = useRef<typeof session | null>(session);
+  const downloadAbort = useRef<AbortController | null>(null);
   const [renderedSession, setRenderedSession] = useState(session);
   const [user, setUser] = useState<Loadable<User>>({ status: "initial" });
   const [pins, setPins] = useState<Loadable<Course[]>>({ status: "initial" });
@@ -115,7 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
   useLayoutEffect(() => {
     activeSession.current = session;
-    return () => { activeSession.current = null; };
+    return () => { activeSession.current = null; downloadAbort.current?.abort(); };
   }, [session]);
 
   const isCurrent = useCallback(() =>
@@ -253,6 +256,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [identity, isCurrent, load]);
 
   // --- DownloadFileCubit ----------------------------------------------------
+  const cancelDownload = useCallback(() => downloadAbort.current?.abort(), []);
   const downloadWithProgress = useCallback(
     async (
       file: SPFile,
@@ -261,25 +265,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!isCurrent()) return { ok: false, message: "Session changed" };
       if (isDownloading) return { ok: false, message: "A file is already downloading" };
       isDownloading = true;
+      const controller = new AbortController();
+      downloadAbort.current = controller;
       try {
-        const u = await identity();
-        if (!isCurrent()) return { ok: false, message: "Session changed" };
-        const url = await remoteDataSource.fetchFile(file.id);
-        if (!isCurrent()) return { ok: false, message: "Session changed" };
-        file.s3Url = url;
-        await remoteDataSource.downloadFile(file, (p) => {
-          if (isCurrent()) onProgress(p);
-        });
-        if (!isCurrent()) return { ok: false, message: "Session changed" };
-        try {
-          await fileHistory.add(u.id, "downloads", file);
-          if (isCurrent()) await load("downloads", setDownloads, () => remoteDataSource.fetchDownloads(u.id), true);
-        } catch { /* A successful transfer remains successful if history fails. */ }
-        if (!isCurrent()) return { ok: false, message: "Session changed" };
-        return { ok: true };
+        return await withDeadline(async signal => {
+          const u = await identity();
+          signal.throwIfAborted();
+          if (!isCurrent()) return { ok: false, message: "Session changed" };
+          const url = await remoteDataSource.fetchFile(file.id, signal);
+          if (!isCurrent()) return { ok: false, message: "Session changed" };
+          file.s3Url = url;
+          await remoteDataSource.downloadFile(file, (p) => {
+            if (isCurrent()) onProgress(p);
+          }, signal);
+          signal.throwIfAborted();
+          if (!isCurrent()) return { ok: false, message: "Session changed" };
+          try {
+            await fileHistory.add(u.id, "downloads", file);
+            if (isCurrent()) await load("downloads", setDownloads, () => remoteDataSource.fetchDownloads(u.id), true);
+          } catch { /* A successful transfer remains successful if history fails. */ }
+          if (!isCurrent()) return { ok: false, message: "Session changed" };
+          return { ok: true } as ActionResult;
+        }, { signal: controller.signal });
       } catch (e) {
         return { ok: false, message: String(e) };
       } finally {
+        if (downloadAbort.current === controller) downloadAbort.current = null;
         isDownloading = false;
       }
     },
@@ -303,6 +314,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRecent,
       removeRecent,
       downloadWithProgress,
+      cancelDownload,
     }),
     [
       user,
@@ -320,6 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRecent,
       removeRecent,
       downloadWithProgress,
+      cancelDownload,
     ],
   );
 
@@ -334,28 +347,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------------------
 
 export function useLoadable<T>(
-  fetcher: () => Promise<T>,
+  fetcher: (signal: AbortSignal) => Promise<T>,
+  key: string | null = null,
 ): {
   state: Loadable<T>;
   reload: () => Promise<void>;
 } {
-  const [state, setState] = useState<Loadable<T>>({ status: "initial" });
+  const auth = useOptionalAuth();
+  const scope = useMemo(() => ({}), [key, auth?.state]);
+  const [result, setResult] = useState<{ scope: object; state: Loadable<T> }>({
+    scope, state: { status: "initial" },
+  });
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const active = useRef<object | null>(scope);
+  const pending = useRef<{
+    scope: object; controller: AbortController; promise: Promise<void>;
+  } | null>(null);
 
-  const reload = useCallback(async () => {
-    setState({ status: "loading" });
-    try {
-      const data = await fetcherRef.current();
-      setState({ status: "loaded", data });
-    } catch (e) {
-      setState({ status: "failure", message: String(e) });
-    }
-  }, []);
+  useLayoutEffect(() => {
+    active.current = scope;
+    if (pending.current && pending.current.scope !== scope) pending.current.controller.abort();
+    return () => {
+      active.current = null;
+      const request = pending.current;
+      // StrictMode immediately sets up the same scope again. Cancel only on
+      // a real unmount or dependency change, retaining the shared initial read.
+      queueMicrotask(() => {
+        if (active.current !== scope && request?.scope === scope) request.controller.abort();
+      });
+    };
+  }, [scope]);
+
+  const reload = useCallback((): Promise<void> => {
+    if (active.current !== scope) return Promise.resolve();
+    if (pending.current?.scope === scope && !pending.current.controller.signal.aborted)
+      return pending.current.promise;
+    const controller = new AbortController();
+    setResult({ scope, state: { status: "loading" } });
+    const current = () => active.current === scope && !controller.signal.aborted;
+    const promise = (async () => {
+      try {
+        const data = await fetcherRef.current(controller.signal);
+        if (current()) setResult({ scope, state: { status: "loaded", data } });
+      } catch (e) {
+        if (current()) setResult({ scope, state: { status: "failure", message: String(e) } });
+      }
+    })();
+    const request = { scope, controller, promise };
+    pending.current = request;
+    void promise.finally(() => { if (pending.current === request) pending.current = null; });
+    return promise;
+  }, [scope]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  return { state, reload };
+  return { state: result.scope === scope ? result.state : { status: "loading" }, reload };
 }

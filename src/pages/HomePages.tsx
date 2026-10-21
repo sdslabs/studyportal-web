@@ -225,6 +225,11 @@ export function SeeAllPinnedPage() {
 export function SeeAllRecentPage() {
   const store = useStore();
   const { recentFiles, bookmarks } = store;
+  const { getRecentFiles, getBookmarks } = store;
+  useEffect(() => {
+    void getRecentFiles();
+    void getBookmarks();
+  }, [getRecentFiles, getBookmarks]);
 
   if (recentFiles.status === "failure")
     return (
@@ -234,8 +239,6 @@ export function SeeAllRecentPage() {
         onRetry={() => void store.getRecentFiles()}
       />
     );
-  if (bookmarks.status === "initial" || bookmarks.status === "loading")
-    return <Loader />;
   if (recentFiles.status !== "loaded") return <Loader />;
 
   const bookmarkedIds = new Set(
@@ -245,11 +248,12 @@ export function SeeAllRecentPage() {
   return (
     <div className="sp-page">
       <PageHead title="Recent files" trail={["Recent"]} />
+      <HistoryBookmarksNotice state={bookmarks} onRetry={getBookmarks} />
       <FileTabs
         screen="your recent files"
         allFiles={recentFiles.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} courseOnTop={true} />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} courseOnTop={true} />
         )}
       />
     </div>
@@ -291,6 +295,11 @@ export function SeeAllBookmarkedPage() {
 export function SeeAllDownloadedPage() {
   const store = useStore();
   const { downloads, bookmarks } = store;
+  const { getDownloads, getBookmarks } = store;
+  useEffect(() => {
+    void getDownloads();
+    void getBookmarks();
+  }, [getDownloads, getBookmarks]);
 
   if (downloads.status === "failure")
     return (
@@ -300,12 +309,7 @@ export function SeeAllDownloadedPage() {
         onRetry={() => void store.getDownloads()}
       />
     );
-  if (
-    downloads.status !== "loaded" ||
-    bookmarks.status === "initial" ||
-    bookmarks.status === "loading"
-  )
-    return <Loader />;
+  if (downloads.status !== "loaded") return <Loader />;
 
   const bookmarkedIds = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
@@ -314,13 +318,21 @@ export function SeeAllDownloadedPage() {
   return (
     <div className="sp-page">
       <PageHead title="Downloaded files" trail={["Downloaded"]} />
+      <HistoryBookmarksNotice state={bookmarks} onRetry={getBookmarks} />
       <FileTabs
         screen="your downloads"
         allFiles={downloads.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} courseOnTop={true} />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} courseOnTop={true} />
         )}
       />
     </div>
   );
+}
+
+function HistoryBookmarksNotice({ state, onRetry }: {
+  state: ReturnType<typeof useStore>["bookmarks"]; onRetry: () => Promise<void>;
+}) {
+  if (state.status !== "failure") return null;
+  return <div role="status">Bookmarks unavailable. <button type="button" className="sp-text-btn" onClick={() => void onRetry()}>Retry bookmarks</button></div>;
 }

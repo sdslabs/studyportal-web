@@ -2,6 +2,7 @@
 import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockRemote } from "./mock";
 import { fileHistory } from "../services/fileHistory";
+import { withDeadline, isTransferInterrupted, TRANSFER_IDLE_TIMEOUT_MS } from "../services/deadline";
 import {
   fileFromJson,
   type Branch,
@@ -38,16 +39,17 @@ async function transport(
   url: string,
   body?: string,
   authenticated = false,
+  signal?: AbortSignal,
 ): Promise<SPResponse> {
   switch (method) {
     case "GET":
-      return httpClient.get(url, authenticated);
+      return httpClient.get(url, authenticated, true, signal);
     case "POST":
-      return httpClient.post(url, body, authenticated);
+      return httpClient.post(url, body, authenticated, signal);
     case "PATCH":
-      return httpClient.patch(url, body, authenticated);
+      return httpClient.patch(url, body, authenticated, signal);
     default:
-      return httpClient.delete(url, authenticated);
+      return httpClient.delete(url, authenticated, signal);
   }
 }
 
@@ -70,7 +72,7 @@ function checkStatus(res: SPResponse, expected: number | number[], actionMsg: st
 }
 
 export const remoteDataSource = {
-  async fetchBranches(): Promise<Branch[]> {
+  async fetchBranches(signal?: AbortSignal): Promise<Branch[]> {
     if (MOCK_BACKEND) return mockRemote.fetchBranches();
 
     try {
@@ -79,6 +81,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/branches`,
         undefined,
         true,
+        signal,
       );
       checkStatus(res, 200, "Failed to load branches");
       const responseData = dataEnvelope(res.bodyText);
@@ -143,7 +146,7 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchCourses(branchId: string, component?: string): Promise<Course[]> {
+  async fetchCourses(branchId: string, component?: string, signal?: AbortSignal): Promise<Course[]> {
     if (MOCK_BACKEND) return mockRemote.fetchCourses(branchId);
 
     try {
@@ -155,6 +158,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/courses/?${query.toString()}`,
         undefined,
         true,
+        signal,
       );
       checkStatus(res, 200, "Failed to load courses");
       const responseData = dataEnvelope(res.bodyText);
@@ -175,7 +179,7 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchCampusElectives(params?: { component?: string; department?: string }): Promise<Course[]> {
+  async fetchCampusElectives(params?: { component?: string; department?: string }, signal?: AbortSignal): Promise<Course[]> {
     if (MOCK_BACKEND) return mockRemote.fetchCampusElectives(params);
 
     try {
@@ -188,6 +192,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/courses/?${query.toString()}`,
         undefined,
         true,
+        signal,
       );
       checkStatus(res, 200, "Failed to load campus electives");
       const responseData = dataEnvelope(res.bodyText);
@@ -208,7 +213,7 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchFiles(courseCode: string): Promise<SPFile[]> {
+  async fetchFiles(courseCode: string, signal?: AbortSignal): Promise<SPFile[]> {
     if (MOCK_BACKEND) return mockRemote.fetchFiles(courseCode);
 
     try {
@@ -217,6 +222,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/course-mat/${courseCode}`,
         undefined,
         true,
+        signal,
       );
       if (res.status === 404) return [];
       checkStatus(res, 200, "Failed to load files");
@@ -231,7 +237,7 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchFile(fileId: string): Promise<string> {
+  async fetchFile(fileId: string, signal?: AbortSignal): Promise<string> {
     if (MOCK_BACKEND) return mockRemote.fetchFile(fileId);
 
     try {
@@ -240,6 +246,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/get-file/${fileId}`,
         undefined,
         true,
+        signal,
       );
       checkStatus(res, 200, "Failed to get file");
       const responseData = dataEnvelope(res.bodyText);
@@ -307,6 +314,7 @@ export const remoteDataSource = {
   async downloadFile(
     file: SPFile,
     onProgress: (progress: number) => void,
+    signal?: AbortSignal,
   ): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.downloadFile(file, onProgress);
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
@@ -315,15 +323,16 @@ export const remoteDataSource = {
         url: file.s3Url.trim(),
         fileName,
         onProgress,
+        signal,
       });
     } catch (e) {
-      if (e instanceof StorageException) throw e;
+      if (e instanceof StorageException || isTransferInterrupted(e)) throw e;
       throw new StorageException("Unable to download file. Please check your connection and try again.");
     }
   },
 
   /// Ask the backend for a presigned S3 URL for a new upload.
-  async uploadFile(file: SPFile): Promise<{
+  async uploadFile(file: SPFile, signal?: AbortSignal): Promise<{
     s3Url: string;
     fileId: string;
     fields?: Record<string, string>;
@@ -345,7 +354,7 @@ export const remoteDataSource = {
       request_id: file.requestId,
       size_bytes: size,
     });
-    const res = await transport("POST", endpoint, body, true);
+    const res = await transport("POST", endpoint, body, true, signal);
     const responseData = dataEnvelope(res.bodyText);
     if (res.status === 404 || res.status === 409) {
       throw new ServerException(
@@ -372,62 +381,67 @@ export const remoteDataSource = {
     };
   },
 
-  async uploadFileComplete(fileId: string): Promise<void> {
+  async uploadFileComplete(fileId: string, signal?: AbortSignal): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.uploadFileComplete(fileId);
     const res = await transport(
       "PATCH",
       `${BACKEND_URL}/api/upload-file-complete`,
       JSON.stringify({ id: fileId }),
       true,
+      signal,
     );
     checkStatus(res, 200, "Failed to upload file");
   },
 
   /// Upload the file contents straight to S3.
   /// Handles both presigned POST (multipart/form-data) and direct PUT.
-  async uploadFileToS3Bucket(file: SPFile): Promise<void> {
+  async uploadFileToS3Bucket(file: SPFile, signal?: AbortSignal): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.uploadFileToS3Bucket();
-    let bytes: Uint8Array | null | undefined = file.bytes;
-    if (bytes == null && file.path != null && file.path.trim() !== "") {
-      throw new ServerException("Reading files by path is not supported in the browser");
-    }
-    if (bytes == null) throw new ServerException("No file contents to upload");
+    return withDeadline(async requestSignal => {
+      let bytes: Uint8Array | null | undefined = file.bytes;
+      if (bytes == null && file.path != null && file.path.trim() !== "") {
+        throw new ServerException("Reading files by path is not supported in the browser");
+      }
+      if (bytes == null) throw new ServerException("No file contents to upload");
 
-    if (file.uploadFields || file.uploadMethod?.toUpperCase() === "POST") {
-      const formData = new FormData();
-      if (file.uploadFields) {
-        for (const [k, v] of Object.entries(file.uploadFields)) {
-          formData.append(k, v);
+      if (file.uploadFields || file.uploadMethod?.toUpperCase() === "POST") {
+        const formData = new FormData();
+        if (file.uploadFields) {
+          for (const [k, v] of Object.entries(file.uploadFields)) {
+            formData.append(k, v);
+          }
+        }
+        // In AWS S3 presigned POST, the file field MUST be the last field in the form
+        const contentType = file.uploadFields?.["Content-Type"] || "application/pdf";
+        const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: contentType });
+        formData.append("file", blob, file.name);
+
+        const res = await fetch(file.s3Url, {
+          method: "POST",
+          signal: requestSignal,
+          body: formData,
+        });
+        // S3 presigned post responds with 200, 201, or 204 on success
+        if (!res.ok && res.status !== 204 && res.status !== 201) {
+          let details = `HTTP ${res.status}`;
+          try {
+            const text = await res.text();
+            if (text) details += `: ${text}`;
+          } catch {}
+          throw new ServerException(`Failed to upload file to storage (${details})`);
+        }
+      } else {
+        const res = await fetch(file.s3Url, {
+          method: "PUT",
+          signal: requestSignal,
+          headers: { "Content-Type": "application/pdf" },
+          body: new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" }),
+        });
+        if (!res.ok && res.status !== 204 && res.status !== 201) {
+          throw new ServerException(`Failed to upload file (${res.statusText || res.status})`);
         }
       }
-      // In AWS S3 presigned POST, the file field MUST be the last field in the form
-      const contentType = file.uploadFields?.["Content-Type"] || "application/pdf";
-      const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: contentType });
-      formData.append("file", blob, file.name);
-
-      const res = await fetch(file.s3Url, {
-        method: "POST",
-        body: formData,
-      });
-      // S3 presigned post responds with 200, 201, or 204 on success
-      if (!res.ok && res.status !== 204 && res.status !== 201) {
-        let details = `HTTP ${res.status}`;
-        try {
-          const text = await res.text();
-          if (text) details += `: ${text}`;
-        } catch {}
-        throw new ServerException(`Failed to upload file to storage (${details})`);
-      }
-    } else {
-      const res = await fetch(file.s3Url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/pdf" },
-        body: new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" }),
-      });
-      if (!res.ok && res.status !== 204 && res.status !== 201) {
-        throw new ServerException(`Failed to upload file (${res.statusText || res.status})`);
-      }
-    }
+    }, { signal });
   },
 
   async fetchRecentFiles(userId: string): Promise<SPFile[]> {
@@ -472,13 +486,14 @@ export const remoteDataSource = {
     return responseData["status"] as string;
   },
 
-  async getActivities(): Promise<SPActivity[]> {
+  async getActivities(signal?: AbortSignal): Promise<SPActivity[]> {
     if (MOCK_BACKEND) return mockRemote.getActivities();
     let res = await transport(
       "GET",
       `${BACKEND_URL}/api/all-activities`,
       undefined,
       true,
+      signal,
     );
     if (res.status === 404) {
       res = await transport(
@@ -486,6 +501,7 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
         undefined,
         true,
+        signal,
       );
     }
     checkStatus(res, [200, 201], "Failed to fetch activities");
@@ -564,67 +580,76 @@ export const localFileStore = {
     url,
     fileName,
     onProgress,
+    signal,
   }: {
     url: string;
     fileName: string;
     onProgress: (p: number) => void;
+    signal?: AbortSignal;
   }): Promise<void> {
-    try {
-      const res = await fetch(url, {
-        headers: { Accept: "application/pdf" },
-      });
-      if (!res.ok || !res.body) {
-        const text = await res.text().catch(() => "");
-        if (text.includes("NoSuchKey") || res.status === 404) {
-          throw new ServerException("File not found on storage server (NoSuchKey).");
-        }
-        throw new ServerException(`Download failed (${res.status})`);
-      }
-      const total = Number(res.headers.get("Content-Length") ?? -1);
-      const reader = res.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        if (total > 0) onProgress(Math.round((received / total) * 100));
-      }
-      const blob = new Blob(
-        chunks.map((c) => c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength) as ArrayBuffer),
-        { type: "application/pdf" },
-      );
-      saveBytesToDisk(blob, fileName);
-    } catch (err) {
-      if (err instanceof ServerException) {
-        throw err;
-      }
-      // If direct fetch is blocked by S3 CORS or browser networking on a valid file,
-      // trigger native browser link download:
+    return withDeadline(async (requestSignal, reportProgress) => {
       try {
-        onProgress(50);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = fileName;
-        anchor.target = "_blank";
-        anchor.rel = "noopener noreferrer";
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        onProgress(100);
-      } catch {
-        throw new StorageException("Unable to download file. Please check your internet connection.");
+        const res = await fetch(url, {
+          headers: { Accept: "application/pdf" },
+          signal: requestSignal,
+        });
+        if (!res.ok || !res.body) {
+          const text = await res.text().catch(() => "");
+          if (text.includes("NoSuchKey") || res.status === 404) {
+            throw new ServerException("File not found on storage server (NoSuchKey).");
+          }
+          throw new ServerException(`Download failed (${res.status})`);
+        }
+        const total = Number(res.headers.get("Content-Length") ?? -1);
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.length > 0) reportProgress();
+          chunks.push(value);
+          received += value.length;
+          if (total > 0) onProgress(Math.round((received / total) * 100));
+        }
+        const blob = new Blob(
+          chunks.map((c) => c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength) as ArrayBuffer),
+          { type: "application/pdf" },
+        );
+        requestSignal.throwIfAborted();
+        saveBytesToDisk(blob, fileName);
+      } catch (err) {
+        if (requestSignal.aborted || err instanceof ServerException || isTransferInterrupted(err)) {
+          throw err;
+        }
+        // If direct fetch is blocked by S3 CORS or browser networking on a valid file,
+        // trigger native browser link download:
+        try {
+          onProgress(50);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = fileName;
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          onProgress(100);
+        } catch {
+          throw new StorageException("Unable to download file. Please check your internet connection.");
+        }
       }
-    }
+    }, { signal, idleTimeoutMs: TRANSFER_IDLE_TIMEOUT_MS });
   },
 
   async open({
     fileName,
     resolveRemoteUrl,
+    signal,
   }: {
     fileName: string;
-    resolveRemoteUrl: () => Promise<string | null>;
+    resolveRemoteUrl: (signal: AbortSignal) => Promise<string | null>;
+    signal?: AbortSignal;
   }): Promise<boolean> {
     // Claim the tab synchronously before any awaiting, exactly like the Flutter
     // web store does — browsers only honour window.open while the user's
@@ -645,58 +670,77 @@ export const localFileStore = {
       /* cross-origin/sandbox safe guard */
     }
 
-    let url: string | null = null;
-    try {
-      url = await resolveRemoteUrl();
-    } catch (e) {
+    return withDeadline(async (requestSignal, reportProgress) => {
+      let url: string | null = null;
       try {
-        viewer.close();
-      } catch {
-        /* ignore */
-      }
-      throw e;
-    }
-
-    if (url == null || url.trim() === "") {
-      try {
-        viewer.close();
-      } catch {
-        /* ignore */
-      }
-      return false;
-    }
-
-    const trimmedUrl = url.trim();
-
-    try {
-      const res = await fetch(trimmedUrl, { method: "GET" });
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        const isNoSuchKey = text.includes("NoSuchKey") || res.status === 404;
+        url = await resolveRemoteUrl(requestSignal);
+        requestSignal.throwIfAborted();
+      } catch (e) {
         try {
           viewer.close();
         } catch {
           /* ignore */
         }
-        throw new ServerException(
-          isNoSuchKey
-            ? `File not found on storage server (NoSuchKey).`
-            : `Unable to open file (Server error ${res.status}).`
+        throw e;
+      }
+
+      if (url == null || url.trim() === "") {
+        try {
+          viewer.close();
+        } catch {
+          /* ignore */
+        }
+        return false;
+      }
+
+      const trimmedUrl = url.trim();
+
+      try {
+        const res = await fetch(trimmedUrl, { method: "GET", signal: requestSignal });
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          const isNoSuchKey = text.includes("NoSuchKey") || res.status === 404;
+          try {
+            viewer.close();
+          } catch {
+            /* ignore */
+          }
+          throw new ServerException(
+            isNoSuchKey
+              ? `File not found on storage server (NoSuchKey).`
+              : `Unable to open file (Server error ${res.status}).`
+          );
+        }
+        const chunks: Uint8Array[] = [];
+        if (res.body) {
+          const reader = res.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value.length > 0) reportProgress();
+            chunks.push(value);
+          }
+        }
+        requestSignal.throwIfAborted();
+        const pdfBlob = new Blob(
+          chunks.map(chunk => chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer),
+          { type: "application/pdf" },
         );
+        const objectUrl = URL.createObjectURL(pdfBlob);
+        viewer.location.href = objectUrl;
+        return true;
+      } catch (fetchErr) {
+        if (requestSignal.aborted || fetchErr instanceof ServerException || isTransferInterrupted(fetchErr)) {
+          throw fetchErr;
+        }
+        // If direct fetch is blocked by browser restrictions, fall back to navigating:
+        viewer.location.href = trimmedUrl;
+        return true;
       }
-      const blob = await res.blob();
-      const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
-      const objectUrl = URL.createObjectURL(pdfBlob);
-      viewer.location.href = objectUrl;
-      return true;
-    } catch (fetchErr) {
-      if (fetchErr instanceof ServerException) {
-        throw fetchErr;
-      }
-      // If direct fetch is blocked by browser restrictions, fall back to navigating:
-      viewer.location.href = trimmedUrl;
-      return true;
-    }
+    }, { signal, idleTimeoutMs: TRANSFER_IDLE_TIMEOUT_MS }).catch(error => {
+      try { viewer.close(); } catch { /* Viewer may already be closed. */ }
+      throw error;
+    });
   },
 
   async openPickedFile(bytes: Uint8Array | null): Promise<boolean> {

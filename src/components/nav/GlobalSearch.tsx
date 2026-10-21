@@ -32,15 +32,25 @@ type Hit = CourseHit | BranchHit | FileHit;
 /** Departments + every course, fetched once per session. */
 let catalogPromise: Promise<{ branches: Branch[]; courses: Course[] }> | null =
   null;
-function loadCatalog() {
+let catalogOwner: unknown;
+let catalogController: AbortController | null = null;
+function loadCatalog(owner: unknown) {
+  if (catalogOwner !== owner) { catalogController?.abort(); catalogOwner = owner; catalogPromise = null; }
   if (catalogPromise == null) {
+    const controller = new AbortController();
+    catalogController = controller;
     catalogPromise = (async () => {
-      const branches = await remoteDataSource.fetchBranches();
-      const rawCourses = (
-        await Promise.all(
-          branches.map((b) => remoteDataSource.fetchCourses(b.id)),
-        )
-      ).flat();
+      const branches = await remoteDataSource.fetchBranches(controller.signal);
+      const lists: Course[][] = new Array(branches.length);
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(4, branches.length) }, async () => {
+        while (next < branches.length) {
+          controller.signal.throwIfAborted();
+          const index = next++;
+          lists[index] = await remoteDataSource.fetchCourses(branches[index].id, undefined, controller.signal);
+        }
+      }));
+      const rawCourses = lists.flat();
       const seenCodes = new Set<string>();
       const courses: Course[] = [];
       for (const c of rawCourses) {
@@ -51,9 +61,11 @@ function loadCatalog() {
       }
       return { branches, courses };
     })();
-    catalogPromise.catch(() => {
+    const pending = catalogPromise;
+    void pending.catch(() => {
+      controller.abort();
       // Allow a retry after a failure.
-      catalogPromise = null;
+      if (catalogPromise === pending) catalogPromise = null;
     });
   }
   return catalogPromise;
@@ -80,10 +92,12 @@ export function GlobalSearch({
   const nav = useDestinationNav();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [catalog, setCatalog] = useState<{
-    branches: Branch[];
-    courses: Course[];
-  } | null>(null);
+  const owner = store.getPins;
+  const [loaded, setLoaded] = useState<{ owner: unknown; data: { branches: Branch[]; courses: Course[] } } | null>(null);
+  const catalog = loaded && loaded.owner === owner ? loaded.data : null;
+  const [failure, setFailure] = useState<{ owner: unknown; message: string } | null>(null);
+  const error = failure && failure.owner === owner ? failure.message : null;
+  const [attempt, setAttempt] = useState(0);
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -91,13 +105,15 @@ export function GlobalSearch({
   useEffect(() => {
     if (!open || catalog != null) return;
     let cancelled = false;
-    void loadCatalog().then((c) => {
-      if (!cancelled) setCatalog(c);
-    });
+    setFailure(null);
+    void loadCatalog(owner).then(
+      data => { if (!cancelled) setLoaded({ owner, data }); },
+      error => { if (!cancelled) setFailure({ owner, message: error instanceof Error ? error.message : String(error) }); },
+    );
     return () => {
       cancelled = true;
     };
-  }, [open, catalog]);
+  }, [open, catalog, owner, attempt]);
 
   const q = query.trim().toLowerCase();
 
@@ -291,7 +307,12 @@ export function GlobalSearch({
 
       {open && (
         <div className="sp-gsearch-panel" role="listbox">
-          {q.length < 2 ? (
+          {error ? (
+            <div className="sp-gsearch-hint" role="alert">
+              Unable to load catalogue. {error}
+              <button type="button" className="sp-text-btn" onClick={() => setAttempt(n => n + 1)}>Retry search</button>
+            </div>
+          ) : q.length < 2 ? (
             <div className="sp-gsearch-hint">
               Type at least two characters — try a course code like MA-201,
               a department, or a file you recently opened.

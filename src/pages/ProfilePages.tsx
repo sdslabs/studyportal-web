@@ -313,8 +313,8 @@ function UploadPageInner() {
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
 
-  const activities = useLoadable(() => remoteDataSource.getActivities());
-  const branches = useLoadable(() => remoteDataSource.fetchBranches());
+  const activities = useLoadable(signal => remoteDataSource.getActivities(signal));
+  const branches = useLoadable(signal => remoteDataSource.fetchBranches(signal));
   const ast = activities.state;
   const bst = branches.state;
 
@@ -326,21 +326,13 @@ function UploadPageInner() {
   const [fileType, setFileType] = useState<FileType>("notes");
   const [year, setYear] = useState<string>("");
   const [description, setDescription] = useState("");
-  const [coursesState, setCoursesState] = useState<Loadable<Course[]>>({
-    status: "initial",
-  });
+  const { state: coursesState } = useLoadable(signal => selectedBranch
+    ? remoteDataSource.fetchCourses(selectedBranch.id, undefined, signal)
+    : Promise.resolve([]), selectedBranch?.id ?? null);
   const [uploading, setUploading] = useState(false);
+  const uploadAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => uploadAbort.current?.abort(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  function pickBranch(branchId: string) {
-    setCoursesState({ status: "loading" });
-    void remoteDataSource
-      .fetchCourses(branchId)
-      .then(
-        (list) => setCoursesState({ status: "loaded", data: list }),
-        (e) => setCoursesState({ status: "failure", message: String(e) }),
-      );
-  }
 
   function onPickFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
@@ -414,6 +406,8 @@ function UploadPageInner() {
       return;
     }
     setUploading(true);
+    const controller = new AbortController();
+    uploadAbort.current = controller;
     try {
       const { s3Url, fileId, fields, method } = await remoteDataSource.uploadFile({
         id: "", // arbitrary placeholder, not sent to server
@@ -427,7 +421,7 @@ function UploadPageInner() {
         requestId: selectedRequestId,
         bytes: pickedFile.bytes,
         sizeBytes: pickedFile.size || pickedFile.bytes?.byteLength || 1024,
-      });
+      }, controller.signal);
       await remoteDataSource.uploadFileToS3Bucket({
         id: fileId,
         name: pickedFile.name.trim(),
@@ -442,8 +436,8 @@ function UploadPageInner() {
         sizeBytes: pickedFile.size || pickedFile.bytes?.byteLength || 1024,
         uploadFields: fields,
         uploadMethod: method,
-      });
-      await remoteDataSource.uploadFileComplete(fileId);
+      }, controller.signal);
+      await remoteDataSource.uploadFileComplete(fileId, controller.signal);
       setUploading(false);
       uiHost.showSuccess({
         title: "File Upload Complete",
@@ -452,7 +446,9 @@ function UploadPageInner() {
       });
     } catch (e) {
       setUploading(false);
-      snackbar(`Upload failed: ${String(e)}`);
+      snackbar(controller.signal.aborted ? "Upload cancelled." : `Upload failed: ${String(e)}`);
+    } finally {
+      if (uploadAbort.current === controller) uploadAbort.current = null;
     }
   }
 
@@ -461,6 +457,7 @@ function UploadPageInner() {
       <div className="sp-page">
         <PageHead title="Upload" onBack={nav.pop} />
         <Loader />
+        <button type="button" className="sp-text-btn" onClick={() => uploadAbort.current?.abort()}>Cancel upload</button>
       </div>
     );
 
@@ -573,7 +570,6 @@ function UploadPageInner() {
                       setSelectedCourse(null);
                       setSelectedRequestName("None");
                       setSelectedRequestId(null);
-                      pickBranch(b.id);
                     }}
                   />
                 )}
@@ -710,16 +706,16 @@ function RequestPageInner() {
   const nav = useDestinationNav();
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
-  const branches = useLoadable(() => remoteDataSource.fetchBranches());
+  const branches = useLoadable(signal => remoteDataSource.fetchBranches(signal));
   const rst = branches.state;
 
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [fileType, setFileType] = useState<FileType>("notes");
   const [description, setDescription] = useState("");
-  const [coursesState, setCoursesState] = useState<Loadable<Course[]>>({
-    status: "initial",
-  });
+  const { state: coursesState } = useLoadable(signal => selectedBranch
+    ? remoteDataSource.fetchCourses(selectedBranch.id, undefined, signal)
+    : Promise.resolve([]), selectedBranch?.id ?? null);
   const [submitting, setSubmitting] = useState(false);
 
   const sortedBranches =
@@ -803,18 +799,7 @@ function RequestPageInner() {
                   onChange={(b) => {
                     setSelectedBranch(b);
                     setSelectedCourse(null);
-                    setCoursesState({ status: "loading" });
-                    void remoteDataSource
-                      .fetchCourses(b.id)
-                      .then(
-                        (list) =>
-                          setCoursesState({ status: "loaded", data: list }),
-                        (e) =>
-                          setCoursesState({
-                            status: "failure",
-                            message: String(e),
-                          }),
-                      );
+
                   }}
                 />
               )}
@@ -896,7 +881,7 @@ type ActivityScope = "personal" | "all";
 export function ActivityPage() {
   const nav = useDestinationNav();
   const store = useOptionalStore();
-  const activities = useLoadable(() => remoteDataSource.getActivities());
+  const activities = useLoadable(signal => remoteDataSource.getActivities(signal));
   const [scope, setScope] = useState<ActivityScope>("personal");
   const [filter, setFilter] = useState<ActivityFilter>("pending");
   const ast = activities.state;

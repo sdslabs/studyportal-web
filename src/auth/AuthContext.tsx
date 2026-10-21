@@ -26,6 +26,10 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+export function useOptionalAuth(): AuthValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): AuthValue {
   const v = useContext(AuthContext);
   if (v == null) throw new Error("useAuth outside AuthProvider");

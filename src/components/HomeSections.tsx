@@ -149,6 +149,7 @@ export function RecentSection({
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
+              bookmarkReady={bookmarks.status === "loaded"}
               courseOnTop={true}
             />
           ))
@@ -222,6 +223,7 @@ export function DownloadedSection({
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
+              bookmarkReady={bookmarks.status === "loaded"}
               courseOnTop={true}
             />
           ))

@@ -14,11 +14,13 @@ import { useUIHost } from "./uiHost";
 export function FileTile({
   file,
   isBookmarked,
+  bookmarkReady = true,
   showCourse = false,
   courseOnTop = false,
 }: {
   file: SPFile;
   isBookmarked: boolean;
+  bookmarkReady?: boolean;
   /** Shows the course code under the name (lists that mix courses). */
   showCourse?: boolean;
   /** Shows the course code on top in bold, and filename underneath (Recent style). */
@@ -29,16 +31,22 @@ export function FileTile({
   const downloadSnack = useDownloadSnackbar();
   const uiHost = useUIHost();
   const [menuOpen, setMenuOpen] = useState(false);
+  const opening = useRef<AbortController | null>(null);
+  useEffect(() => () => opening.current?.abort(), []);
 
   // The tap on the tile itself — mirrors InkWell.onTap in FileTileView for
   // the web platform: claim a tab synchronously, then resolve a signed URL.
   async function openFile() {
     if (!getIsDownloading()) {
+      opening.current?.abort();
+      const controller = new AbortController();
+      opening.current = controller;
       try {
         const opened = await localFileStore.open({
           fileName: fileNameOf(file),
-          resolveRemoteUrl: async () => {
-            const signedUrl = await remoteDataSource.fetchFile(file.id);
+          signal: controller.signal,
+          resolveRemoteUrl: async signal => {
+            const signedUrl = await remoteDataSource.fetchFile(file.id, signal);
             if (signedUrl != null && signedUrl.trim() !== "") {
               file.s3Url = signedUrl;
             }
@@ -63,8 +71,10 @@ export function FileTile({
   }
 
   async function download() {
+    if (getIsDownloading()) { snackbar("A file is already downloading"); return; }
+    downloadSnack.show(`Downloading ${file.name}`, 0, store.cancelDownload);
     const result = await store.downloadWithProgress(file, (p) => {
-      downloadSnack.show(`Downloading ${file.name}`, p);
+      downloadSnack.show(`Downloading ${file.name}`, p, store.cancelDownload);
     });
     downloadSnack.hide();
     if (result.ok) {
@@ -147,6 +157,7 @@ export function FileTile({
           <SPopupMenu onClose={() => setMenuOpen(false)}>
             <button
               className="sp-popup-item"
+              disabled={!bookmarkReady}
               onClick={(e) => {
                 e.stopPropagation();
                 setMenuOpen(false);

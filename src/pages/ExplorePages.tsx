@@ -23,7 +23,7 @@ import { GlobalSearch } from "../components/nav/GlobalSearch";
 // ---------------------------------------------------------------------------
 
 export function ExplorePage() {
-  const branches = useLoadable(() => remoteDataSource.fetchBranches());
+  const branches = useLoadable(signal => remoteDataSource.fetchBranches(signal));
   const [tab, setTab] = useState(0);
   const st = branches.state;
 
@@ -324,7 +324,7 @@ export function getDepartmentOfCourse(c: Course): string {
 
 export function CampusElectivesView() {
   const store = useStore();
-  const electives = useLoadable(() => remoteDataSource.fetchCampusElectives());
+  const electives = useLoadable(signal => remoteDataSource.fetchCampusElectives(undefined, signal));
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [selectedDept, setSelectedDept] = useState<string | null>(null);
   const badgePlacement: BadgePlacement = "inline";
@@ -471,7 +471,7 @@ export function CourseListPage({
 }) {
   const store = useStore();
   const nav = useDestinationNav();
-  const courses = useLoadable(() => remoteDataSource.fetchCourses(branchId));
+  const courses = useLoadable(signal => remoteDataSource.fetchCourses(branchId, undefined, signal), branchId);
   const [filterYear, setFilterYear] = useState(0);
   const [filterComponent, setFilterComponent] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -900,7 +900,7 @@ function FiltersSheet({
 export function FilesListPage({ courseCode }: { courseCode: string }) {
   const store = useStore();
   const nav = useDestinationNav();
-  const files = useLoadable(() => remoteDataSource.fetchFiles(courseCode));
+  const files = useLoadable(signal => remoteDataSource.fetchFiles(courseCode, signal), courseCode);
   const fst = files.state;
 
   useEffect(() => {
@@ -948,7 +948,7 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
         buildTile={(file) => (
           <FileTile
             file={file}
-            isBookmarked={bookmarkedIds.has(file.id)}
+            isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={store.bookmarks.status === "loaded"}
           />
         )}
       />

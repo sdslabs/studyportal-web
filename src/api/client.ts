@@ -19,11 +19,16 @@ async function request(
   body?: string,
   authenticated = false,
   notifyUnauthorized = true,
+  signal?: AbortSignal,
 ): Promise<SPResponse> {
   const headers: Record<string, string> = {};
   if (body != null) headers["Content-Type"] = "application/json";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 15_000);
   try {
     const res = await fetch(url, {
       method,
@@ -38,7 +43,7 @@ async function request(
     // Any 401 on an authenticated call means the session is gone.
     // Dispatch a global event so AuthContext can reset to loggedOut immediately
     // rather than leaving the user on a broken logged-in screen.
-    if (authenticated && notifyUnauthorized && res.status === 401) {
+    if (authenticated && notifyUnauthorized && !controller.signal.aborted && res.status === 401) {
       window.dispatchEvent(new CustomEvent("unauthorized"));
     }
     if (res.status === 429) {
@@ -46,11 +51,12 @@ async function request(
     }
     return { status: res.status, bodyText: await res.text() };
   } catch (e) {
-    if (controller.signal.aborted)
+    if (timedOut)
       throw new ServerException("Request timed out. Please try again.");
     throw e;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
   }
 }
 
@@ -64,13 +70,13 @@ export function rawRequest(
 }
 
 export const httpClient = {
-  get: (url: string, authenticated = false, notifyUnauthorized = true) =>
-    request("GET", url, undefined, authenticated, notifyUnauthorized),
-  post: (url: string, body?: string, authenticated = false) =>
-    request("POST", url, body, authenticated),
-  patch: (url: string, body?: string, authenticated = false) =>
-    request("PATCH", url, body, authenticated),
-  delete: (url: string, authenticated = false) =>
-    request("DELETE", url, undefined, authenticated),
+  get: (url: string, authenticated = false, notifyUnauthorized = true, signal?: AbortSignal) =>
+    request("GET", url, undefined, authenticated, notifyUnauthorized, signal),
+  post: (url: string, body?: string, authenticated = false, signal?: AbortSignal) =>
+    request("POST", url, body, authenticated, true, signal),
+  patch: (url: string, body?: string, authenticated = false, signal?: AbortSignal) =>
+    request("PATCH", url, body, authenticated, true, signal),
+  delete: (url: string, authenticated = false, signal?: AbortSignal) =>
+    request("DELETE", url, undefined, authenticated, true, signal),
 };
 
