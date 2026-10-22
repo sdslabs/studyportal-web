@@ -322,3 +322,39 @@ describe("Auth Flow — signInWithGoogle sets correct redirect URI", () => {
     expect(expected).toMatch(/\/auth\/google\/web$/);
   });
 });
+
+describe("fetchRequests — fetches unfulfilled approved requests for upload dropdown", () => {
+  beforeEach(() => { vi.restoreAllMocks(); });
+
+  it("calls /api/all-requests?unfulfilled_only=true&status=approved and maps id, courseCode, description", async () => {
+    let requestedUrl = "";
+    vi.spyOn(httpClient, "get").mockImplementationOnce(async (url) => {
+      requestedUrl = url;
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          status: "received",
+          count: 1,
+          data: [
+            {
+              id: VALID_UUID,
+              course_code: "CS-101",
+              type: "notes",
+              description: "Need lecture 1 slides",
+              status: "approved",
+            },
+          ],
+        }),
+      };
+    });
+
+    const requests = await remoteDataSource.fetchRequests();
+    expect(requestedUrl).toContain("/api/all-requests?unfulfilled_only=true&status=approved");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toEqual({
+      id: VALID_UUID,
+      courseCode: "CS-101",
+      description: "Need lecture 1 slides",
+    });
+  });
+});

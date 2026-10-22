@@ -37,6 +37,7 @@ function mockData() {
   vi.spyOn(remoteDataSource, "fetchBookmarks").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchBranches").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchCampusElectives").mockResolvedValue([]);
+  vi.spyOn(remoteDataSource, "fetchRequests").mockResolvedValue([]);
 }
 beforeEach(async () => {
   window.history.replaceState(null, "", "/"); vi.stubGlobal("indexedDB", new IDBFactory());

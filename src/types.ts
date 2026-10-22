@@ -186,6 +186,12 @@ export interface SPRequest {
   description: string;
 }
 
+export interface SPRequestItem {
+  id: string;
+  courseCode: string;
+  description: string;
+}
+
 export interface UserResponseDTO {
   id: string;
   name: string;

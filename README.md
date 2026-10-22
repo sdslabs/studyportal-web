@@ -62,8 +62,6 @@ Create `.env.local` (the equivalent of the Flutter `config.json` +
 
 ```
 VITE_BACKEND_URL=https://api.example.com
-VITE_GOOGLE_CLIENT_ID=xxx.apps.googleusercontent.com
-VITE_GOOGLE_AUTH_URL=...
 ```
 
 **Demo mode:** when `VITE_BACKEND_URL` is empty the app runs against an in-browser mock

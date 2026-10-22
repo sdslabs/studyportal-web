@@ -1,7 +1,7 @@
 /// In-browser mock backend used whenever VITE_BACKEND_URL is empty —
 /// the README's "demo mode": seeded IITR-style data, instant fake sign-in
 /// and simulated uploads/downloads so every page stays explorable offline.
-import type { Branch, Course, SPActivity, SPFile, SPRequest, User } from "../types";
+import type { Branch, Course, SPActivity, SPFile, SPRequest, SPRequestItem, User } from "../types";
 import type { ReportType } from "../types";
 
 export const MOCK_USER: User = {
@@ -375,6 +375,17 @@ export const mockRemote = {
     });
     await delay(undefined);
     return "received";
+  },
+
+  async fetchRequests(): Promise<SPRequestItem[]> {
+    const requests: SPRequestItem[] = ACTIVITIES.filter(
+      (a) => a.kind === "request" && a.status === "approved",
+    ).map((a) => ({
+      id: a.id,
+      courseCode: a.name,
+      description: a.description,
+    }));
+    return delay(requests);
   },
 
   async getActivities(): Promise<SPActivity[]> {

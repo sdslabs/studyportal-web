@@ -313,9 +313,9 @@ function UploadPageInner() {
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
 
-  const activities = useLoadable(signal => remoteDataSource.getActivities(signal));
+  const requests = useLoadable(signal => remoteDataSource.fetchRequests(signal));
   const branches = useLoadable(signal => remoteDataSource.fetchBranches(signal));
-  const ast = activities.state;
+  const rst = requests.state;
   const bst = branches.state;
 
   const [pickedFile, setPickedFile] = useState<PickedFile | null>(null);
@@ -365,17 +365,18 @@ function UploadPageInner() {
         )
       : [];
 
-  // Approved activities matching the selected course code — Select Request options.
-  const pendingActivities =
-    selectedCourse == null || ast.status !== "loaded"
+  // Approved requests matching the selected course code — Select Request options.
+  const pendingRequests =
+    selectedCourse == null || rst.status !== "loaded"
       ? []
-      : ast.data
+      : rst.data
           .filter(
-            (a) =>
-              a.status === "approved" &&
-              a.name.split(" ")[0] === selectedCourse.courseCode.split(" ")[0],
+            (r) =>
+              r.courseCode === selectedCourse.courseCode ||
+              r.courseCode.split(" ")[0].toLowerCase() ===
+                selectedCourse.courseCode.split(" ")[0].toLowerCase(),
           )
-          .sort((a, b) => (a?.name ?? "").localeCompare(b?.name ?? ""));
+          .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
   const currentYear = new Date().getFullYear();
   const parsedYear = parseInt(year.trim(), 10);
@@ -466,15 +467,15 @@ function UploadPageInner() {
       <PageHead title="Upload" onBack={nav.pop} />
         <ConnectivityAwareFailureView
           inline={false}
-          onRetry={() => void activities.reload()}
+          onRetry={() => void requests.reload()}
           onlineErrorBuilder={() => {
-            if (ast.status === "failure") {
+            if (rst.status === "failure") {
               return (
                 <div className="sp-failure-view">
                   <div className="column">
                     <ErrorOutlineIcon size={64} className="err-icon" />
-                    <h3>Error loading activities</h3>
-                    <p>{ast.message}</p>
+                    <h3>Error loading requests</h3>
+                    <p>{rst.message}</p>
                   </div>
                 </div>
               );
@@ -613,27 +614,28 @@ function UploadPageInner() {
                     className={`sp-select${selectedRequestName === "None" ? " placeholder" : ""}`}
                     disabled={selectedCourse == null}
                     value={
-                      pendingActivities.some((a) => a.name === selectedRequestName)
-                        ? selectedRequestName
+                      pendingRequests.some((r) => r.id === selectedRequestId)
+                        ? (selectedRequestId ?? "None")
                         : "None"
                     }
                     onChange={(e) => {
                       const v = e.target.value;
-                      setSelectedRequestName(v);
-                      if (v === "None" || activities.state.status !== "loaded") {
+                      if (v === "None" || requests.state.status !== "loaded") {
+                        setSelectedRequestName("None");
                         setSelectedRequestId(null);
                       } else {
-                        const found = activities.state.data.find(
-                          (a) => a.name === v,
-                        );
+                        const found = requests.state.data.find((r) => r.id === v);
                         setSelectedRequestId(found?.id ?? null);
+                        setSelectedRequestName(
+                          found ? `${found.courseCode} ${found.description}` : "None",
+                        );
                       }
                     }}
                   >
                     <option value="None">None</option>
-                    {pendingActivities.map((a) => (
-                      <option key={a.id} value={a.name}>
-                        {`${a.name} ${a.description}`}
+                    {pendingRequests.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {`${r.courseCode} ${r.description}`}
                       </option>
                     ))}
                   </select>

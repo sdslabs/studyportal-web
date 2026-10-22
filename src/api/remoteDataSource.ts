@@ -10,6 +10,7 @@ import {
   type SPActivity,
   type SPFile,
   type SPRequest,
+  type SPRequestItem,
   type ReportType,
   type FileResponseDTO,
   type CourseResponseDTO,
@@ -484,6 +485,34 @@ export const remoteDataSource = {
       );
     }
     return responseData["status"] as string;
+  },
+
+  async fetchRequests(signal?: AbortSignal): Promise<SPRequestItem[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchRequests();
+    const res = await transport(
+      "GET",
+      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true&status=approved`,
+      undefined,
+      true,
+      signal,
+    );
+    checkStatus(res, [200, 201], "Failed to fetch requests");
+    const responseData = dataEnvelope(res.bodyText);
+    if (responseData["status"] !== "received") {
+      throw new ServerException(
+        `Backend error: ${(responseData["message"] ?? "Unknown error") as string}`,
+      );
+    }
+    const dataList = (responseData["data"] ?? []) as Array<{
+      id: string;
+      course_code: string;
+      description: string;
+    }>;
+    return dataList.map((item) => ({
+      id: item.id,
+      courseCode: item.course_code,
+      description: item.description,
+    }));
   },
 
   async getActivities(signal?: AbortSignal): Promise<SPActivity[]> {
