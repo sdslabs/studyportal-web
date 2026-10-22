@@ -17,7 +17,7 @@ interface ActiveSnackBar {
 
 const SnackbarContext = createContext<(message: string) => void>(() => {});
 const DownloadSnackbarContext = createContext<{
-  show(label: string, percent: number): void;
+  show(label: string, percent: number, cancel?: () => void): void;
   hide(): void;
 }>({ show: () => {}, hide: () => {} });
 
@@ -36,20 +36,19 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<{
     label: string;
     percent: number;
+    cancel?: () => void;
   } | null>(null);
 
   const hideCurrent = useCallback(() => {
     if (timer.current != null) clearTimeout(timer.current);
     timer.current = null;
     setCurrent(null);
-    setProgress(null);
   }, []);
 
   const showSPSnackBar = useCallback(
     (message: string) => {
       if (timer.current != null) clearTimeout(timer.current);
       const id = nextId.current++;
-      setProgress(null);
       setCurrent({ id, content: message, durationMs: null });
       timer.current = setTimeout(hideCurrent, 4000);
     },
@@ -58,14 +57,13 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
 
   /// The special floating download-progress snackbar
   /// (see FileTileView.showDownloadSnackbar).
-  const showDownloadSnackbar = useCallback((label: string, percent: number) => {
-    setProgress({ label, percent });
-  }, []);
-
-  /// The special floating download-progress snackbar
-  /// (see FileTileView.showDownloadSnackbar).
   const download = {
-    show: (label: string, percent: number) => setProgress({ label, percent }),
+    show: (label: string, percent: number, cancel?: () => void) => {
+      if (timer.current != null) clearTimeout(timer.current);
+      timer.current = null;
+      setCurrent(null);
+      setProgress({ label, percent, cancel });
+    },
     hide: () => setProgress(null),
   };
 
@@ -89,6 +87,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                 <span className="sp-snackbar-download-percent">
                   {progress.percent}%
                 </span>
+                {progress.cancel && <button type="button" onClick={progress.cancel}>Cancel download</button>}
               </div>
             </div>
           </div>

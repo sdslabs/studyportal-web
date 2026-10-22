@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { StoreProvider } from "./store/store";
 import { SnackbarProvider, useSPSnackbar } from "./services/snackbar";
 import {
   StudyPortalMain,
   RootNavigator,
+  TabNavigator,
   type SPPage,
 } from "./navigation/StudyPortalMain";
 import { Loader } from "./components/Loader";
+import { ConnectivityAwareFailureView } from "./components/ConnectivityAwareFailureView";
 import { GoogleAuthPage } from "./pages/GoogleAuthPage";
 import {
   HomePage,
@@ -57,6 +59,7 @@ function renderPage(page: SPPage) {
         <CourseListPage
           branchId={page.branchId}
           branchName={page.branchName}
+          branchColor={page.branchColor}
         />
       );
     case "filesList":
@@ -74,7 +77,7 @@ function renderPage(page: SPPage) {
 
 /// Port of auth_gate.dart: decides login vs app from the auth state.
 function AuthGate() {
-  const { state } = useAuth();
+  const { state, checkAuth } = useAuth();
   const snackbar = useSPSnackbar();
   const [announcedLogout, setAnnouncedLogout] = useState(false);
 
@@ -94,9 +97,20 @@ function AuthGate() {
     return <Loader />;
   }
   if (state.kind === "error") {
-    // Auth check failed — treat as logged out but keep the loader visible
-    // only transiently; the original shows GoogleAuthPage for any non-logged-in state.
-    return <GoogleAuthPage />;
+    return (
+      <ConnectivityAwareFailureView
+        onRetry={() => void checkAuth()}
+        onlineErrorBuilder={() => (
+          <div className="sp-failure-view" role="alert">
+            <div className="column">
+              <h3>Unable to load StudyPortal</h3>
+              <p>{state.error}</p>
+              <button type="button" className="sp-text-btn" onClick={() => void checkAuth()}>Retry</button>
+            </div>
+          </div>
+        )}
+      />
+    );
   }
   if (state.kind === "loggedIn")
     return <StudyPortalMain renderPage={renderPage} />;
@@ -152,9 +166,8 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
                 className="sp-text-btn"
                 onClick={() => {
                   setSuccess(null);
-                  // The request dialog routes to Activity on the ROOT
-                  // navigator, covering the side rail too.
-                  RootNavigator.push({ type: "activity" });
+                  // Switch to Profile tab (tab 2) and show Activity page with side nav intact
+                  TabNavigator.switchTab(2, { type: "activity" });
                 }}
               >
                 Check Status
@@ -176,11 +189,45 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
   );
 }
 
+/// Listens for the global 'unauthorized' CustomEvent (dispatched by client.ts
+/// on any 401 response) and shows a snackbar so the user knows why they were
+/// redirected to the login screen. Rendered null — no visual output of its own.
+function UnauthorizedBridge() {
+  const showSnackbar = useSPSnackbar();
+  useEffect(() => {
+    const handle = () =>
+      showSnackbar("Session expired. Please sign in again.");
+    window.addEventListener("unauthorized", handle);
+    return () => window.removeEventListener("unauthorized", handle);
+  }, [showSnackbar]);
+  return null;
+}
+
+/// Checks the URL for ?error= parameter (e.g. from failed OAuth redirects)
+/// and displays it via snackbar toast, then cleans the parameter from the URL.
+function UrlErrorBridge() {
+  const showSnackbar = useSPSnackbar();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
+    if (err) {
+      showSnackbar(err);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("error");
+      const cleanUrl = url.pathname + (url.search ? url.search : "");
+      window.history.replaceState(window.history.state, document.title, cleanUrl);
+    }
+  }, [showSnackbar]);
+  return null;
+}
+
 export default function App() {
   return (
     <SnackbarProvider>
       <AuthProvider>
         <StoreProvider>
+          <UnauthorizedBridge />
+          <UrlErrorBridge />
           <UIOverlays>
             <AuthGate />
           </UIOverlays>

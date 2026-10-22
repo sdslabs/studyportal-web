@@ -1,7 +1,8 @@
 /// Port of lib/features/studymaterial/data/datasources/remote_data_source.dart
 import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockRemote } from "./mock";
-import { prefs, downloadedNames } from "../services/storage";
+import { fileHistory } from "../services/fileHistory";
+import { withDeadline, isTransferInterrupted, TRANSFER_IDLE_TIMEOUT_MS } from "../services/deadline";
 import {
   fileFromJson,
   type Branch,
@@ -10,6 +11,9 @@ import {
   type SPFile,
   type SPRequest,
   type ReportType,
+  type FileResponseDTO,
+  type CourseResponseDTO,
+  type ActivityResponseDTO,
   REPORT_TYPE_TO_STRING,
 } from "../types";
 import {
@@ -23,26 +27,52 @@ function dataEnvelope(text: string): Record<string, unknown> {
   return JSON.parse(text) as Record<string, unknown>;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUUID(val: unknown): boolean {
+  return typeof val === "string" && UUID_REGEX.test(val);
+}
+
 async function transport(
   method: string,
   url: string,
   body?: string,
   authenticated = false,
+  signal?: AbortSignal,
 ): Promise<SPResponse> {
   switch (method) {
     case "GET":
-      return httpClient.get(url, authenticated);
+      return httpClient.get(url, authenticated, true, signal);
     case "POST":
-      return httpClient.post(url, body, authenticated);
+      return httpClient.post(url, body, authenticated, signal);
     case "PATCH":
-      return httpClient.patch(url, body, authenticated);
+      return httpClient.patch(url, body, authenticated, signal);
     default:
-      return httpClient.delete(url, authenticated);
+      return httpClient.delete(url, authenticated, signal);
   }
 }
 
+function checkStatus(res: SPResponse, expected: number | number[], actionMsg: string) {
+  const allowed = Array.isArray(expected) ? expected : [expected];
+  if (allowed.includes(res.status)) return;
+  if (res.status === 429) {
+    throw new ServerException("Too many requests. Please wait a moment and try again.");
+  }
+  try {
+    const data = JSON.parse(res.bodyText) as Record<string, unknown>;
+    const msg = data["reason"] ?? data["message"] ?? data["error"];
+    if (typeof msg === "string" && msg.trim() !== "") {
+      throw new ServerException(msg);
+    }
+  } catch (e) {
+    if (e instanceof ServerException) throw e;
+  }
+  throw new ServerException(`${actionMsg}: ${res.status}`);
+}
+
 export const remoteDataSource = {
-  async fetchBranches(): Promise<Branch[]> {
+  async fetchBranches(signal?: AbortSignal): Promise<Branch[]> {
     if (MOCK_BACKEND) return mockRemote.fetchBranches();
 
     try {
@@ -51,9 +81,9 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/branches`,
         undefined,
         true,
+        signal,
       );
-      if (res.status !== 200)
-        throw new ServerException(`Failed to load branches: ${res.status}`);
+      checkStatus(res, 200, "Failed to load branches");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["data"] == null)
         throw new ServerException("Empty Branch List");
@@ -74,18 +104,18 @@ export const remoteDataSource = {
         undefined,
         true,
       );
-      if (res.status !== 200)
-        throw new ServerException(`Failed to load pins: ${res.status}`);
+      checkStatus(res, 200, "Failed to load pins");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["data"] == null)
         throw new ServerException("No Pins");
-      return (responseData["data"] as Record<string, unknown>[]).map((c) => ({
-        id: c["id"] as number,
-        courseCode: c["course_code"] as string,
-        courseName: c["course_name"] as string,
-        semester: c["semester"] as number,
-        branchId: c["branch"] as number,
-        files: (c["files"] as number[] | null) ?? [],
+      return (responseData["data"] as CourseResponseDTO[]).map((c) => ({
+        id: c.id,
+        courseCode: c.course_code,
+        courseName: c.course_name,
+        semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
       }));
     } catch (e) {
       if (e instanceof ServerException) throw e;
@@ -103,12 +133,11 @@ export const remoteDataSource = {
         undefined,
         true,
       );
-      if (res.status !== 200)
-        throw new ServerException(`Failed to load bookmarks: ${res.status}`);
+      checkStatus(res, 200, "Failed to load bookmarks");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["data"] == null)
         throw new ServerException("No Bookmarks");
-      return (responseData["data"] as Record<string, unknown>[]).map((b) =>
+      return (responseData["data"] as FileResponseDTO[]).map((b) =>
         fileFromJson(b),
       );
     } catch (e) {
@@ -117,28 +146,32 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchCourses(branchId: number): Promise<Course[]> {
+  async fetchCourses(branchId: string, component?: string, signal?: AbortSignal): Promise<Course[]> {
     if (MOCK_BACKEND) return mockRemote.fetchCourses(branchId);
 
     try {
+      const query = new URLSearchParams({ branch_id: branchId });
+      if (component) query.set("component", component);
+
       const res = await transport(
         "GET",
-        `${BACKEND_URL}/api/courses/?branch_id=${branchId}`,
+        `${BACKEND_URL}/api/courses/?${query.toString()}`,
         undefined,
         true,
+        signal,
       );
-      if (res.status !== 200)
-        throw new ServerException(`Failed to load courses: ${res.status}`);
+      checkStatus(res, 200, "Failed to load courses");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["data"] == null)
         throw new ServerException("No Courses");
-      return (responseData["data"] as Record<string, unknown>[]).map((c) => ({
-        id: c["id"] as number,
-        courseCode: c["course_code"] as string,
-        courseName: c["course_name"] as string,
-        semester: c["semester"] as number,
-        branchId: c["branch"] as number,
-        files: (c["files"] as number[] | null) ?? [],
+      return (responseData["data"] as CourseResponseDTO[]).map((c) => ({
+        id: c.id,
+        courseCode: c.course_code,
+        courseName: c.course_name,
+        semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
       }));
     } catch (e) {
       if (e instanceof ServerException) throw e;
@@ -146,7 +179,41 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchFiles(courseCode: string): Promise<SPFile[]> {
+  async fetchCampusElectives(params?: { component?: string; department?: string }, signal?: AbortSignal): Promise<Course[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchCampusElectives(params);
+
+    try {
+      const query = new URLSearchParams({ campus_electives: "true" });
+      if (params?.component) query.set("component", params.component);
+      if (params?.department) query.set("department", params.department);
+
+      const res = await transport(
+        "GET",
+        `${BACKEND_URL}/api/courses/?${query.toString()}`,
+        undefined,
+        true,
+        signal,
+      );
+      checkStatus(res, 200, "Failed to load campus electives");
+      const responseData = dataEnvelope(res.bodyText);
+      if (responseData["data"] == null)
+        throw new ServerException("No Campus Electives");
+      return (responseData["data"] as CourseResponseDTO[]).map((c) => ({
+        id: c.id,
+        courseCode: c.course_code,
+        courseName: c.course_name,
+        semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
+      }));
+    } catch (e) {
+      if (e instanceof ServerException) throw e;
+      throw new ServerException(String(e));
+    }
+  },
+
+  async fetchFiles(courseCode: string, signal?: AbortSignal): Promise<SPFile[]> {
     if (MOCK_BACKEND) return mockRemote.fetchFiles(courseCode);
 
     try {
@@ -155,13 +222,13 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/course-mat/${courseCode}`,
         undefined,
         true,
+        signal,
       );
       if (res.status === 404) return [];
-      if (res.status !== 200)
-        throw new ServerException(`Failed to load files: ${res.status}`);
+      checkStatus(res, 200, "Failed to load files");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["data"] == null) return [];
-      return (responseData["data"] as Record<string, unknown>[]).map((f) =>
+      return (responseData["data"] as FileResponseDTO[]).map((f) =>
         fileFromJson(f),
       );
     } catch (e) {
@@ -170,7 +237,7 @@ export const remoteDataSource = {
     }
   },
 
-  async fetchFile(fileId: number): Promise<string> {
+  async fetchFile(fileId: string, signal?: AbortSignal): Promise<string> {
     if (MOCK_BACKEND) return mockRemote.fetchFile(fileId);
 
     try {
@@ -179,9 +246,9 @@ export const remoteDataSource = {
         `${BACKEND_URL}/api/get-file/${fileId}`,
         undefined,
         true,
+        signal,
       );
-      if (res.status !== 200)
-        throw new ServerException(`Failed to get file: ${res.status}`);
+      checkStatus(res, 200, "Failed to get file");
       const responseData = dataEnvelope(res.bodyText);
       if (responseData["url"] == null)
         throw new ServerException("No Such File");
@@ -192,63 +259,62 @@ export const remoteDataSource = {
     }
   },
 
-  async addPin(courseId: number): Promise<void> {
+  async addPin(courseId: string): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.addPin(courseId);
 
+    // Send as JSON body — controller reads body params, not query params.
     const res = await transport(
       "POST",
-      `${BACKEND_URL}/api/add-pin/?course_id=${courseId}`,
-      undefined,
+      `${BACKEND_URL}/api/add-pin`,
+      JSON.stringify({ course_id: courseId }),
       true,
     );
-    if (res.status !== 201)
-      throw new ServerException(`Failed to add pin: ${res.status}`);
+    checkStatus(res, 201, "Failed to add pin");
   },
 
-  async removePin(courseId: number): Promise<void> {
+  async removePin(courseId: string): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.removePin(courseId);
 
     const res = await transport(
       "POST",
-      `${BACKEND_URL}/api/remove-pin/?course_id=${courseId}`,
-      undefined,
+      `${BACKEND_URL}/api/remove-pin`,
+      JSON.stringify({ course_id: courseId }),
       true,
     );
-    if (res.status !== 201)
-      throw new ServerException(`Failed to remove pin: ${res.status}`);
+    // 200 on success, 404 if not pinned — both are acceptable to the caller
+    checkStatus(res, [200, 404], "Failed to remove pin");
   },
 
-  async addBookmark(fileId: number): Promise<void> {
+  async addBookmark(fileId: string): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.addBookmark(fileId);
 
     const res = await transport(
       "POST",
-      `${BACKEND_URL}/api/add-bookmark/?file_id=${fileId}`,
-      undefined,
+      `${BACKEND_URL}/api/add-bookmark`,
+      JSON.stringify({ file_id: fileId }),
       true,
     );
-    if (res.status !== 201)
-      throw new ServerException(`Failed to add bookmark: ${res.status}`);
+    checkStatus(res, 201, "Failed to add bookmark");
   },
 
-  async removeBookmark(fileId: number): Promise<void> {
+  async removeBookmark(fileId: string): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.removeBookmark(fileId);
 
     const res = await transport(
       "POST",
-      `${BACKEND_URL}/api/remove-bookmark/?file_id=${fileId}`,
-      undefined,
+      `${BACKEND_URL}/api/remove-bookmark`,
+      JSON.stringify({ file_id: fileId }),
       true,
     );
-    if (res.status !== 201)
-      throw new ServerException(`Failed to remove bookmark: ${res.status}`);
+    checkStatus(res, [200, 404], "Failed to remove bookmark");
   },
 
   /// Download the bytes of [file] with progress, hand them to the browser's
-  /// download manager and record the download locally.
+  /// download manager. The store records history for the initiating session.
   async downloadFile(
     file: SPFile,
     onProgress: (progress: number) => void,
+    signal?: AbortSignal,
   ): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.downloadFile(file, onProgress);
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
@@ -257,33 +323,38 @@ export const remoteDataSource = {
         url: file.s3Url.trim(),
         fileName,
         onProgress,
+        signal,
       });
-      try {
-        const downloads = prefs.getDownloads();
-        const filtered = downloads.filter((f) => f.id !== file.id);
-        filtered.unshift(file);
-        prefs.setDownloads(filtered);
-      } catch (e) {
-        throw new StorageException(String(e));
-      }
     } catch (e) {
-      if (e instanceof StorageException) throw e;
-      throw new StorageException(`Failed to download file: ${String(e)}`);
+      if (e instanceof StorageException || isTransferInterrupted(e)) throw e;
+      throw new StorageException("Unable to download file. Please check your connection and try again.");
     }
   },
 
   /// Ask the backend for a presigned S3 URL for a new upload.
-  async uploadFile(file: SPFile): Promise<{ s3Url: string; fileId: number }> {
-    if (MOCK_BACKEND) return mockRemote.uploadFile();
+  async uploadFile(file: SPFile, signal?: AbortSignal): Promise<{
+    s3Url: string;
+    fileId: string;
+    fields?: Record<string, string>;
+    method?: string;
+  }> {
+    if (MOCK_BACKEND) return mockRemote.uploadFile(file);
     const endpoint = `${BACKEND_URL}/api/upload-file`;
+    const size =
+      file.sizeBytes ??
+      file.bytes?.byteLength ??
+      (file.bytes ? file.bytes.length : null) ??
+      1024;
     const body = JSON.stringify({
       course_code: file.courseCode,
       filename: file.name,
       description: file.description,
       type: file.type,
-      request_id: file.requestId ?? null,
+      year: file.year ?? null,
+      request_id: file.requestId,
+      size_bytes: size,
     });
-    const res = await transport("POST", endpoint, body, true);
+    const res = await transport("POST", endpoint, body, true, signal);
     const responseData = dataEnvelope(res.bodyText);
     if (res.status === 404 || res.status === 409) {
       throw new ServerException(
@@ -292,82 +363,101 @@ export const remoteDataSource = {
           "Unknown error") as string,
       );
     }
+    if (res.status === 403) {
+      throw new ServerException(
+        (responseData["reason"] ??
+          responseData["error"] ??
+          "Request not approved for upload") as string,
+      );
+    }
     if (responseData["url"] == null || responseData["id"] == null) {
       throw new ServerException("Failed to upload file. Empty URL or file id");
     }
     return {
       s3Url: responseData["url"] as string,
-      fileId: responseData["id"] as number,
+      fileId: responseData["id"] as string,
+      fields: (responseData["fields"] as Record<string, string>) ?? undefined,
+      method: (responseData["method"] as string) ?? undefined,
     };
   },
 
-  async uploadFileComplete(fileId: number): Promise<void> {
+  async uploadFileComplete(fileId: string, signal?: AbortSignal): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.uploadFileComplete(fileId);
     const res = await transport(
       "PATCH",
       `${BACKEND_URL}/api/upload-file-complete`,
       JSON.stringify({ id: fileId }),
       true,
+      signal,
     );
-    if (res.status !== 200)
-      throw new ServerException(`Failed to upload file: ${res.status}`);
+    checkStatus(res, 200, "Failed to upload file");
   },
 
-  /// PUT the raw bytes straight to S3.
-  async uploadFileToS3Bucket(file: SPFile): Promise<void> {
+  /// Upload the file contents straight to S3.
+  /// Handles both presigned POST (multipart/form-data) and direct PUT.
+  async uploadFileToS3Bucket(file: SPFile, signal?: AbortSignal): Promise<void> {
     if (MOCK_BACKEND) return mockRemote.uploadFileToS3Bucket();
-    let bytes: Uint8Array | null | undefined = file.bytes;
-    if (bytes == null && file.path != null && file.path.trim() !== "") {
-      throw new ServerException("Reading files by path is not supported in the browser");
-    }
-    if (bytes == null) throw new ServerException("No file contents to upload");
+    return withDeadline(async requestSignal => {
+      let bytes: Uint8Array | null | undefined = file.bytes;
+      if (bytes == null && file.path != null && file.path.trim() !== "") {
+        throw new ServerException("Reading files by path is not supported in the browser");
+      }
+      if (bytes == null) throw new ServerException("No file contents to upload");
 
-    const res = await fetch(file.s3Url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: new Blob([bytes.slice().buffer as ArrayBuffer]),
-    });
-    if (!res.ok) throw new ServerException("Failed to upload file");
+      if (file.uploadFields || file.uploadMethod?.toUpperCase() === "POST") {
+        const formData = new FormData();
+        if (file.uploadFields) {
+          for (const [k, v] of Object.entries(file.uploadFields)) {
+            formData.append(k, v);
+          }
+        }
+        // In AWS S3 presigned POST, the file field MUST be the last field in the form
+        const contentType = file.uploadFields?.["Content-Type"] || "application/pdf";
+        const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: contentType });
+        formData.append("file", blob, file.name);
+
+        const res = await fetch(file.s3Url, {
+          method: "POST",
+          signal: requestSignal,
+          body: formData,
+        });
+        // S3 presigned post responds with 200, 201, or 204 on success
+        if (!res.ok && res.status !== 204 && res.status !== 201) {
+          let details = `HTTP ${res.status}`;
+          try {
+            const text = await res.text();
+            if (text) details += `: ${text}`;
+          } catch {}
+          throw new ServerException(`Failed to upload file to storage (${details})`);
+        }
+      } else {
+        const res = await fetch(file.s3Url, {
+          method: "PUT",
+          signal: requestSignal,
+          headers: { "Content-Type": "application/pdf" },
+          body: new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" }),
+        });
+        if (!res.ok && res.status !== 204 && res.status !== 201) {
+          throw new ServerException(`Failed to upload file (${res.statusText || res.status})`);
+        }
+      }
+    }, { signal });
   },
 
-  async fetchRecentFiles(): Promise<SPFile[]> {
-    try {
-      return prefs.getRecentFiles();
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async fetchRecentFiles(userId: string): Promise<SPFile[]> {
+    return fileHistory.list(userId, "recents");
   },
 
-  async setRecentFiles(file: SPFile): Promise<void> {
-    try {
-      let recentFiles = prefs.getRecentFiles();
-      recentFiles = recentFiles.filter((f) => f.id !== file.id);
-      if (recentFiles.length >= 10) recentFiles = recentFiles.slice(0, 9);
-      recentFiles.unshift(file);
-      prefs.setRecentFiles(recentFiles);
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async setRecentFiles(file: SPFile, userId: string): Promise<void> {
+    await fileHistory.add(userId, "recents", file);
   },
 
-  async removeRecentFiles(file: SPFile): Promise<void> {
-    try {
-      const list = prefs.getRecentFiles();
-      if (list.length === 0) return;
-      prefs.setRecentFiles(list.filter((f) => f.id !== file.id));
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async removeRecentFiles(file: SPFile, userId: string): Promise<void> {
+    await fileHistory.remove(userId, "recents", file.id);
   },
 
-  async fetchDownloads(): Promise<SPFile[]> {
-    try {
-      // The browser has no directory to reconcile against — our own record is
-      // all we have, so the list is advisory.
-      return prefs.getDownloads();
-    } catch (e) {
-      throw new StorageException(String(e));
-    }
+  async fetchDownloads(userId: string): Promise<SPFile[]> {
+    return fileHistory.list(userId, "downloads");
   },
 
   async sendFileRequest(request: SPRequest): Promise<string> {
@@ -386,9 +476,7 @@ export const remoteDataSource = {
       const data = dataEnvelope(res.bodyText);
       throw new ServerException((data["message"] ?? "Course not found") as string);
     }
-    if (res.status !== 200 && res.status !== 201) {
-      throw new ServerException(`Failed to send file request: ${res.status}`);
-    }
+    checkStatus(res, [200, 201], "Failed to send file request");
     const responseData = dataEnvelope(res.bodyText);
     if (responseData["status"] !== "received") {
       throw new ServerException(
@@ -398,42 +486,54 @@ export const remoteDataSource = {
     return responseData["status"] as string;
   },
 
-  async getActivities(): Promise<SPActivity[]> {
+  async getActivities(signal?: AbortSignal): Promise<SPActivity[]> {
     if (MOCK_BACKEND) return mockRemote.getActivities();
-    const res = await transport(
+    let res = await transport(
       "GET",
-      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
+      `${BACKEND_URL}/api/all-activities`,
       undefined,
       true,
+      signal,
     );
-    if (res.status !== 200 && res.status !== 201) {
-      throw new ServerException(`Failed to fetch activities: ${res.status}`);
+    if (res.status === 404) {
+      res = await transport(
+        "GET",
+        `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
+        undefined,
+        true,
+        signal,
+      );
     }
+    checkStatus(res, [200, 201], "Failed to fetch activities");
     const responseData = dataEnvelope(res.bodyText);
     if (responseData["status"] !== "received") {
       throw new ServerException(
         `Backend error: ${(responseData["message"] ?? "Unknown error") as string}`,
       );
     }
-    const dataList = (responseData["data"] ?? []) as Record<
-      string,
-      unknown
-    >[];
+    const dataList = responseData["data"] as ActivityResponseDTO[];
     return dataList.map((item) => ({
-      id: item["id"] as number,
-      name: item["course_code"] as string,
-      type: item["type"] as string,
-      description: item["description"] as string,
-      status: item["status"] as string,
+      id: item.id,
+      name: item.name ?? item.course_code ?? "Activity",
+      type: item.type,
+      description: item.description,
+      status: item.status,
+      userId: item.user_id,
+      userName: item.user_name ?? null,
+      isSelf: item.is_self ?? false,
+      kind: item.kind ?? "request",
+      createdAt: item.inserted_at,
     }));
   },
 
   async fileReport(request: {
-    fileId: number;
+    fileId: string;
     types: ReportType[];
     description: string;
   }): Promise<unknown> {
-    if (MOCK_BACKEND) return mockRemote.fileReport(request);
+    if (MOCK_BACKEND) {
+      return mockRemote.fileReport(request);
+    }
     const res = await transport(
       "POST",
       `${BACKEND_URL}/api/report-file`,
@@ -480,54 +580,167 @@ export const localFileStore = {
     url,
     fileName,
     onProgress,
+    signal,
   }: {
     url: string;
     fileName: string;
     onProgress: (p: number) => void;
+    signal?: AbortSignal;
   }): Promise<void> {
-    const res = await fetch(url, {
-      headers: { Accept: "application/pdf" },
-    });
-    if (!res.ok || !res.body) {
-      throw new ServerException(`Download failed (${res.status})`);
-    }
-    const total = Number(res.headers.get("Content-Length") ?? -1);
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      received += value.length;
-      if (total > 0) onProgress(Math.round((received / total) * 100));
-    }
-    const blob = new Blob(
-      chunks.map((c) => c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength) as ArrayBuffer),
-      { type: "application/pdf" },
-    );
-    saveBytesToDisk(blob, fileName);
-    await downloadedNames.remember(fileName);
+    return withDeadline(async (requestSignal, reportProgress) => {
+      try {
+        const res = await fetch(url, {
+          headers: { Accept: "application/pdf" },
+          signal: requestSignal,
+        });
+        if (!res.ok || !res.body) {
+          const text = await res.text().catch(() => "");
+          if (text.includes("NoSuchKey") || res.status === 404) {
+            throw new ServerException("File not found on storage server (NoSuchKey).");
+          }
+          throw new ServerException(`Download failed (${res.status})`);
+        }
+        const total = Number(res.headers.get("Content-Length") ?? -1);
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.length > 0) reportProgress();
+          chunks.push(value);
+          received += value.length;
+          if (total > 0) onProgress(Math.round((received / total) * 100));
+        }
+        const blob = new Blob(
+          chunks.map((c) => c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength) as ArrayBuffer),
+          { type: "application/pdf" },
+        );
+        requestSignal.throwIfAborted();
+        saveBytesToDisk(blob, fileName);
+      } catch (err) {
+        if (requestSignal.aborted || err instanceof ServerException || isTransferInterrupted(err)) {
+          throw err;
+        }
+        // If direct fetch is blocked by S3 CORS or browser networking on a valid file,
+        // trigger native browser link download:
+        try {
+          onProgress(50);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = fileName;
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          onProgress(100);
+        } catch {
+          throw new StorageException("Unable to download file. Please check your internet connection.");
+        }
+      }
+    }, { signal, idleTimeoutMs: TRANSFER_IDLE_TIMEOUT_MS });
   },
 
   async open({
+    fileName,
     resolveRemoteUrl,
+    signal,
   }: {
     fileName: string;
-    resolveRemoteUrl: () => Promise<string | null>;
+    resolveRemoteUrl: (signal: AbortSignal) => Promise<string | null>;
+    signal?: AbortSignal;
   }): Promise<boolean> {
     // Claim the tab synchronously before any awaiting, exactly like the Flutter
     // web store does — browsers only honour window.open while the user's
     // activation is fresh.
     const viewer = window.open("", "_blank");
     if (viewer == null) return false;
-    const url = await resolveRemoteUrl();
-    if (url == null || url.trim() === "") {
-      viewer.close();
-      return false;
+
+    try {
+      viewer.document.title = `Opening ${fileName}...`;
+      viewer.document.body.innerHTML = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f8fafc; color: #20284c;">
+          <div style="width: 36px; height: 36px; border: 3px solid #e2e8f0; border-top-color: #20284c; border-radius: 50%; animation: sp-spin 0.8s linear infinite;"></div>
+          <style>@keyframes sp-spin { to { transform: rotate(360deg); } }</style>
+          <div style="margin-top: 16px; font-size: 15px; font-weight: 500;">Opening ${fileName}...</div>
+        </div>
+      `;
+    } catch {
+      /* cross-origin/sandbox safe guard */
     }
-    viewer.location.href = url.trim();
-    return true;
+
+    return withDeadline(async (requestSignal, reportProgress) => {
+      let url: string | null = null;
+      try {
+        url = await resolveRemoteUrl(requestSignal);
+        requestSignal.throwIfAborted();
+      } catch (e) {
+        try {
+          viewer.close();
+        } catch {
+          /* ignore */
+        }
+        throw e;
+      }
+
+      if (url == null || url.trim() === "") {
+        try {
+          viewer.close();
+        } catch {
+          /* ignore */
+        }
+        return false;
+      }
+
+      const trimmedUrl = url.trim();
+
+      try {
+        const res = await fetch(trimmedUrl, { method: "GET", signal: requestSignal });
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          const isNoSuchKey = text.includes("NoSuchKey") || res.status === 404;
+          try {
+            viewer.close();
+          } catch {
+            /* ignore */
+          }
+          throw new ServerException(
+            isNoSuchKey
+              ? `File not found on storage server (NoSuchKey).`
+              : `Unable to open file (Server error ${res.status}).`
+          );
+        }
+        const chunks: Uint8Array[] = [];
+        if (res.body) {
+          const reader = res.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value.length > 0) reportProgress();
+            chunks.push(value);
+          }
+        }
+        requestSignal.throwIfAborted();
+        const pdfBlob = new Blob(
+          chunks.map(chunk => chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer),
+          { type: "application/pdf" },
+        );
+        const objectUrl = URL.createObjectURL(pdfBlob);
+        viewer.location.href = objectUrl;
+        return true;
+      } catch (fetchErr) {
+        if (requestSignal.aborted || fetchErr instanceof ServerException || isTransferInterrupted(fetchErr)) {
+          throw fetchErr;
+        }
+        // If direct fetch is blocked by browser restrictions, fall back to navigating:
+        viewer.location.href = trimmedUrl;
+        return true;
+      }
+    }, { signal, idleTimeoutMs: TRANSFER_IDLE_TIMEOUT_MS }).catch(error => {
+      try { viewer.close(); } catch { /* Viewer may already be closed. */ }
+      throw error;
+    });
   },
 
   async openPickedFile(bytes: Uint8Array | null): Promise<boolean> {

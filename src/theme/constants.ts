@@ -28,12 +28,6 @@ const env = import.meta.env as Record<string, string | undefined>;
  * `--dart-define-from-file=config.json`. Set VITE_BACKEND_URL (or the plain
  * BACKEND_URL used by this repo's `.env.local`) to point at a server.
  */
-const DEFAULTS = {
-  BACKEND_URL: "https://apistudyportal.sdslabs.co",
-  GOOGLE_CLIENT_ID:
-    "529312311120-1iqdmbtt56qbqeausda9sksvjosttb5k.apps.googleusercontent.com",
-  GOOGLE_AUTH_URL: "https://oauth2.googleapis.com",
-};
 
 /**
  * Empty means demo mode: the app runs against the in-browser mock backend
@@ -44,7 +38,3 @@ export const BACKEND_URL = (
   env.VITE_BACKEND_URL ?? env.BACKEND_URL ?? ""
 ).trim();
 export const MOCK_BACKEND = BACKEND_URL === "";
-export const GOOGLE_CLIENT_ID = (
-  env.VITE_GOOGLE_CLIENT_ID ?? DEFAULTS.GOOGLE_CLIENT_ID
-).trim();
-export const GOOGLE_AUTH_URL = (env.VITE_GOOGLE_AUTH_URL ?? DEFAULTS.GOOGLE_AUTH_URL).trim();

@@ -1,6 +1,6 @@
 /// Ports of filter_tab.dart, file_tabs.dart, custom_search_bar.dart,
 /// not_found_box.dart and file_scroll_section.dart.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FileType, SPFile } from "../types";
 import type { Loadable } from "../store/store";
 import { FileTile } from "./FileTile";
@@ -88,21 +88,26 @@ export function NotFoundBox({ screen }: { screen: string }) {
 // ---------------------------------------------------------------------------
 export function FileScrollSection({
   files,
+  emptyMessage = "No files found",
 }: {
   files: React.ReactNode[];
+  emptyMessage?: string;
 }) {
   if (files.length === 0)
     return (
-      <div className="sp-section-empty" style={{ marginBottom: 20 }}>
-        <span className="big">No files found</span>
-        <span>Nothing matches this filter yet.</span>
+      <div className="sp-file-scroll-section">
+        <div className="sp-file-empty">{emptyMessage}</div>
       </div>
     );
   return (
-    <div className="sp-file-grid cols-2" style={{ marginBottom: 20 }}>
-      {files.map((tile, i) => (
-        <div key={i}>{tile}</div>
-      ))}
+    <div className="sp-file-scroll-section">
+      <div className="sp-file-grid cols-2">
+        {files.map((tile, i) => (
+          <div key={i} className="sp-file-item-wrap">
+            {tile}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -128,15 +133,37 @@ export function FileTabs({
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [tab, setTab] = useState(0);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Available academic years for files in the current course
+  const availableYears = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const years = new Set<number>();
+
+    // Add any years present in files
+    for (const f of allFiles) {
+      if (f.year != null && f.year > 1900 && f.year <= currentYear + 1) {
+        years.add(f.year);
+      }
+    }
+
+    // Always include current year and previous 5 years so options are always available
+    for (let y = currentYear; y >= currentYear - 5; y--) {
+      years.add(y);
+    }
+
+    return Array.from(years).sort((a, b) => b - a);
+  }, [allFiles]);
 
   const q = query.trim().toLowerCase();
   const filtered = q === "" ? [] : allFiles.filter((f) => f.name.toLowerCase().includes(q));
 
-  const visibleFiles =
-    tab === 0
-      ? allFiles
-      : allFiles.filter((f) => f.type === TYPE_FILTERS[tab - 1]);
+  const visibleFiles = allFiles.filter((f) => {
+    const matchesType = tab === 0 || f.type === TYPE_FILTERS[tab - 1];
+    const matchesYear = selectedYear === null || f.year === selectedYear;
+    return matchesType && matchesYear;
+  });
 
   return (
     <div>
@@ -161,29 +188,52 @@ export function FileTabs({
 
       {!focused && (
         <>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 10,
-              marginTop: 16,
-            }}
-          >
-            {FILE_TYPE_TABS.map((t, i) => (
-              <Chip
-                key={t.label}
-                title={t.label}
-                selected={i === tab}
-                onClick={() => setTab(i)}
-              />
-            ))}
-            <span style={{ marginLeft: "auto", alignSelf: "center", fontSize: 13, color: "var(--sp-hint-grey)" }}>
-              {visibleFiles.length} {visibleFiles.length === 1 ? "file" : "files"}
-            </span>
+          <div className="sp-filter-tabs-bar">
+            <div className="sp-filter-tabs-scroll" role="tablist">
+              {FILE_TYPE_TABS.map((t, i) => (
+                <Chip
+                  key={t.label}
+                  title={t.label}
+                  selected={i === tab}
+                  onClick={() => setTab(i)}
+                />
+              ))}
+            </div>
+
+            <div className="sp-file-year-dropdown-container">
+              <div className="sp-dept-select-wrapper">
+                <select
+                  id="sp-file-year-select"
+                  aria-label="Filter files by year"
+                  className={`sp-dept-select sp-file-year-select${selectedYear !== null ? " selected" : ""}`}
+                  value={selectedYear ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedYear(val === "" ? null : Number(val));
+                    e.currentTarget.blur();
+                  }}
+                >
+                  <option value="">All Years</option>
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+                <span className="sp-dept-select-arrow" aria-hidden="true">
+                  <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7 10l5 5 5-5z" />
+                  </svg>
+                </span>
+              </div>
+            </div>
           </div>
-          <div style={{ height: 18 }} />
+
           {/* IndexedStack semantics: only the selected pane renders. */}
-          <FileScrollSection files={visibleFiles.map(buildTile)} />
+          <FileScrollSection
+            files={visibleFiles.map(buildTile)}
+            emptyMessage={selectedYear ? `No files found for ${selectedYear}` : "No files found"}
+          />
         </>
       )}
 

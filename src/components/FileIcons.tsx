@@ -10,7 +10,10 @@ const FILE_TYPE_META: Record<FileType, { color: string; title: string }> = {
 };
 
 export function FileIcons({ fileType }: { fileType: FileType }) {
-  const meta = FILE_TYPE_META[fileType];
+  const meta = FILE_TYPE_META[fileType] ?? {
+    color: "#20284c",
+    title: String(fileType || "FILE").slice(0, 4).toUpperCase(),
+  };
   return (
     <div className="sp-file-type-icon" style={{ background: meta.color }}>
       {meta.title}

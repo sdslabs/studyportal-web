@@ -56,8 +56,9 @@ export function ReportSheet({
         message: "Our team will review your report shortly",
       });
     } catch (e) {
-      snackbar(String(e));
-      onClose();
+      setSubmitting(false);
+      const msg = e instanceof Error ? e.message : String(e);
+      snackbar(msg);
     }
   }
 

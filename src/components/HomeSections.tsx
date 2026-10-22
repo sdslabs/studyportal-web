@@ -11,32 +11,35 @@ import { ErrorOutlineIcon } from "./icons";
 function SectionHeader({
   icon,
   title,
-  onSeeAll,
 }: {
   icon: string;
   title: string;
-  onSeeAll?: () => void;
 }) {
   return (
     <div className="sp-section-header">
       <img src={icon} alt="" />
       <span>{title}</span>
-      {onSeeAll != null && (
-        <MoreInfoButton
-          info="See all"
-          onTap={onSeeAll}
-          icon={<RightCaret box={12} />}
-        />
-      )}
+    </div>
+  );
+}
+
+function SeeAllAction({ onSeeAll }: { onSeeAll?: () => void }) {
+  if (!onSeeAll) return null;
+  return (
+    <div className="sp-section-foot-action">
+      <button type="button" className="sp-see-all-link" onClick={onSeeAll}>
+        <span>See all</span>
+        <RightCaret box={12} />
+      </button>
     </div>
   );
 }
 
 export function PinnedSection({ onTap }: { onTap: () => void }) {
-  const pins = useStore().pins;
+  const { pins, getPins } = useStore();
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" onSeeAll={onTap} />
+      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
       <div style={{ height: 16 }} />
       {(pins.status === "loading" || pins.status === "initial") && (
         <div style={{ height: 160 }}>
@@ -48,15 +51,15 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
           <ErrorOutlineIcon size={32} style={{ color: "red" }} />
           <div className="err-title">Unable to load pins</div>
           <div className="err-sub">
-            Connect to the internet to see your pinned items.
+            {pins.message}
           </div>
+          <button type="button" className="sp-text-btn" onClick={() => void getPins()}>Retry pinned courses</button>
         </div>
       )}
       {pins.status === "loaded" &&
         (pins.data.length === 0 ? (
-          <div className="sp-section-empty">
-            <span className="big">No pins yet</span>
-            <span>Pin courses in Explore to reach them from here.</span>
+          <div className="sp-section-empty-clean">
+            <span>No Pinned Courses</span>
           </div>
         ) : (
           <div className="sp-pinned-strip">
@@ -65,6 +68,7 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
             ))}
           </div>
         ))}
+      <SeeAllAction onSeeAll={onTap} />
     </div>
   );
 }
@@ -74,78 +78,84 @@ interface ListSectionProps {
   emptyText: string;
   emptyHint?: string;
   failureTitle: string;
+  onRetry?: () => void;
 }
 
 /** Shared body of Recent / Bookmarked / Downloaded sections: up to six file
- * tiles (two columns on wide screens), then the header's See-all. */
+ * tiles (two columns on wide screens), then the footer's See-all. */
 function FileListBody({
   state,
   emptyText,
   emptyHint,
   failureTitle,
+  onRetry,
   renderTiles,
 }: ListSectionProps & {
   renderTiles: (files: SPFile[]) => React.ReactNode;
 }) {
   if (state.status === "loading" || state.status === "initial")
     return (
-      <div style={{ height: 200 }}>
+      <div className="sp-file-section-body" style={{ height: 160 }}>
         <Loader />
       </div>
     );
   if (state.status === "failure")
     return (
-      <div className="sp-pin-error" style={{ marginTop: 0 }}>
+      <div className="sp-file-section-body sp-pin-error" style={{ marginTop: 0 }}>
         <ErrorOutlineIcon size={32} style={{ color: "red" }} />
         <div className="err-title">{failureTitle}</div>
         <div className="err-sub">{state.message}</div>
+        {onRetry && <button type="button" className="sp-text-btn" onClick={onRetry}>Retry {failureTitle.toLowerCase().replace(/^(error loading|unable to load) /, "")}</button>}
       </div>
     );
 
   const files = state.data.slice(0, Math.min(6, state.data.length));
   if (files.length === 0)
     return (
-      <div className="sp-section-empty">
-        <span className="big">{emptyText}</span>
-        {emptyHint != null && <span>{emptyHint}</span>}
+      <div className="sp-file-section-body sp-section-empty-clean">
+        <span>{emptyText}</span>
       </div>
     );
 
-  return <div className="sp-file-grid cols-2">{renderTiles(files)}</div>;
+  return <div className="sp-file-section-body sp-file-grid cols-2">{renderTiles(files)}</div>;
 }
 
 export function RecentSection({
   state,
   bookmarks,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   bookmarks: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   const ids = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
   );
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No recent files"
-        emptyHint="Files you open will show up here."
+        emptyText="No Recent Files"
         failureTitle="Error loading recent files"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
-              showCourse
+              bookmarkReady={bookmarks.status === "loaded"}
+              courseOnTop={true}
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -153,30 +163,33 @@ export function RecentSection({
 export function BookmarkedSection({
   state,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No bookmarks yet"
-        emptyHint="Use the ⋮ menu on any file to bookmark it."
+        emptyText="No Bookmarks Yet"
         failureTitle="Unable to load bookmarks"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={true}
-              showCourse
+              courseOnTop={true}
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -185,34 +198,38 @@ export function DownloadedSection({
   state,
   bookmarks,
   onSeeAll,
+  onRetry,
 }: {
   state: Loadable<SPFile[]>;
   bookmarks: Loadable<SPFile[]>;
   onSeeAll: () => void;
+  onRetry?: () => void;
 }) {
   const ids = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
   );
   return (
     <div className="sp-box">
-      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" onSeeAll={onSeeAll} />
+      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
-        emptyText="No downloads yet"
-        emptyHint="Downloaded files stay available here."
+        emptyText="No Downloads Yet"
         failureTitle="Error loading downloads"
+        onRetry={onRetry}
         renderTiles={(files) =>
           files.map((file) => (
             <FileTile
               key={`${file.id}-${file.name}`}
               file={file}
               isBookmarked={ids.has(file.id)}
-              showCourse
+              bookmarkReady={bookmarks.status === "loaded"}
+              courseOnTop={true}
             />
           ))
         }
       />
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }

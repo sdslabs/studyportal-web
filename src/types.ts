@@ -19,49 +19,84 @@ export function fileTypeFromString(value: string): FileType {
 }
 
 export interface Branch {
-  id: number;
+  id: string;
   name: string;
   department: string;
 }
 
 export interface Course {
-  id: number;
+  id: string;
   courseCode: string;
   courseName: string;
   semester: number;
-  branchId: number;
-  files?: number[] | null;
+  component?: string | null;
+  components?: string[];
+  department?: string;
+}
+
+export interface CourseResponseDTO {
+  id: string;
+  course_code: string;
+  course_name: string;
+  semester: number;
+  component?: string | null;
+  components?: string[];
+  department?: string;
 }
 
 /** Local file record. `path`/`bytes` only exist for a picked upload. */
 export interface SPFile {
-  id: number;
+  id: string;
   name: string;
   courseCode: string;
   s3Url: string;
   status: string;
   description: string;
   type: FileType;
-  requestId?: number | null;
-  path?: string | null;
-  bytes?: Uint8Array | null;
+  year?: number | null;
+  courseId?: string;
+  userId?: string | null;
+  requestId: string | null;
+  path?: string;
+  bytes?: Uint8Array;
+  sizeBytes?: number;
+  uploadFields?: Record<string, string>;
+  uploadMethod?: string;
 }
 
-export function fileFromJson(map: Record<string, unknown>): SPFile {
+export interface FileResponseDTO {
+  file_id: string;
+  file_name: string;
+  course_code: string;
+  file_s3_url: string;
+  file_status: string;
+  file_description: string;
+  file_type: string;
+  year?: number | null;
+  course_id?: string;
+  user_id?: string | null;
+  request_id: string | null;
+  path?: string;
+}
+
+export function fileFromJson(dto: FileResponseDTO): SPFile {
   return {
-    id: map["file_id"] as number,
-    name: map["file_name"] as string,
-    courseCode: (map["course_code"] as string) ?? "",
-    s3Url: map["file_s3_url"] as string,
-    status: (map["file_status"] as string) ?? "approved",
-    description: map["file_description"] as string,
-    type: fileTypeFromString((map["file_type"] as string) ?? "other"),
-    path: (map["path"] as string) ?? "",
-    requestId: (map["request_id"] as number) ?? null,
+    id: dto.file_id,
+    name: dto.file_name,
+    courseCode: dto.course_code,
+    s3Url: dto.file_s3_url,
+    status: dto.file_status,
+    description: dto.file_description,
+    type: fileTypeFromString(dto.file_type),
+    year: dto.year ?? null,
+    courseId: dto.course_id,
+    userId: dto.user_id,
+    path: dto.path,
+    requestId: dto.request_id,
   };
 }
 
-export function fileToJson(file: SPFile): Record<string, unknown> {
+export function fileToJson(file: SPFile): FileResponseDTO {
   return {
     file_id: file.id,
     file_name: file.name,
@@ -70,17 +105,43 @@ export function fileToJson(file: SPFile): Record<string, unknown> {
     file_status: file.status,
     file_description: file.description,
     file_type: file.type,
-    path: file.path ?? null,
-    request_id: file.requestId ?? null,
+    year: file.year,
+    course_id: file.courseId,
+    user_id: file.userId,
+    path: file.path,
+    request_id: file.requestId,
   };
 }
 
+export type ActivityKind = "upload" | "request" | "report";
+
 export interface SPActivity {
-  id: number;
+  id: string;
   name: string;
   type: string;
   description: string;
   status: string;
+  userId?: string | null;
+  userName?: string | null;
+  userEmail?: string | null;
+  isSelf?: boolean;
+  kind?: ActivityKind;
+  createdAt?: string;
+}
+
+export interface ActivityResponseDTO {
+  id: string;
+  course_code?: string;
+  name?: string;
+  type: string;
+  description: string;
+  status: string;
+  user_id?: string | null;
+  user_name?: string | null;
+  user_email?: string | null;
+  is_self?: boolean;
+  kind?: ActivityKind;
+  inserted_at?: string;
 }
 
 export type ReportType =
@@ -125,11 +186,20 @@ export interface SPRequest {
   description: string;
 }
 
-export interface User {
-  id: number;
+export interface UserResponseDTO {
+  id: string;
   name: string;
-  enrollmentNumber: number;
+  email: string;
+  google_id: string;
+  avatar: string;
+  is_admin: boolean;
+}
+
+export interface User {
+  id: string;
+  name: string;
   googleId: string;
   email: string;
   avatar: string;
+  isAdmin: boolean;
 }

@@ -3,15 +3,14 @@
 /// and simulated uploads/downloads so every page stays explorable offline.
 import type { Branch, Course, SPActivity, SPFile, SPRequest, User } from "../types";
 import type { ReportType } from "../types";
-import { prefs } from "../services/storage";
 
 export const MOCK_USER: User = {
-  id: 42,
+  id: "00000000-0000-0000-0000-000000000042",
   name: "Aarav Sharma",
-  enrollmentNumber: 2311045,
   googleId: "mock-google-id",
   email: "aarav.sharma@iitr.ac.in",
   avatar: "",
+  isAdmin: false,
 };
 
 const MOCK_JWT =
@@ -20,53 +19,56 @@ const MOCK_JWT =
   ".mock-signature";
 
 const BRANCHES: Branch[] = [
-  { id: 1, name: "MA", department: "Mathematics" },
-  { id: 2, name: "PH", department: "Physics" },
-  { id: 3, name: "CS", department: "Computer Science & Engineering" },
-  { id: 4, name: "EE", department: "Electrical Engineering" },
-  { id: 5, name: "ME", department: "Mechanical Engineering" },
-  { id: 6, name: "CE", department: "Civil Engineering" },
+  { id: "branch-ma", name: "MA", department: "Mathematics" },
+  { id: "branch-ph", name: "PH", department: "Physics" },
+  { id: "branch-cs", name: "CS", department: "Computer Science & Engineering" },
+  { id: "branch-ee", name: "EE", department: "Electrical Engineering" },
+  { id: "branch-me", name: "ME", department: "Mechanical Engineering" },
+  { id: "branch-ce", name: "CE", department: "Civil Engineering" },
 ];
 
-interface SeedCourse {
-  id: number;
-  courseCode: string;
-  courseName: string;
-  semester: number;
-  branchId: number;
+interface SeedCourse extends Course {
+  /** Kept for local mock filtering — not part of the Course API type */
+  branchId: string;
 }
 
 const COURSES: SeedCourse[] = [
-  { id: 1, courseCode: "MA-101", courseName: "Calculus & Linear Algebra", semester: 1, branchId: 1 },
-  { id: 2, courseCode: "MA-102", courseName: "Probability & Statistics", semester: 2, branchId: 1 },
-  { id: 3, courseCode: "MA-201", courseName: "Differential Equations", semester: 3, branchId: 1 },
-  { id: 4, courseCode: "MA-202", courseName: "Numerical Methods", semester: 4, branchId: 1 },
-  { id: 5, courseCode: "PH-101", courseName: "Classical Mechanics", semester: 1, branchId: 2 },
-  { id: 6, courseCode: "PH-201", courseName: "Quantum Mechanics I", semester: 3, branchId: 2 },
-  { id: 7, courseCode: "PH-301", courseName: "Solid State Physics", semester: 5, branchId: 2 },
-  { id: 8, courseCode: "CS-201", courseName: "Data Structures & Algorithms", semester: 3, branchId: 3 },
-  { id: 9, courseCode: "CS-202", courseName: "Discrete Mathematics", semester: 4, branchId: 3 },
-  { id: 10, courseCode: "CS-301", courseName: "Operating Systems", semester: 5, branchId: 3 },
-  { id: 11, courseCode: "CS-302", courseName: "Computer Networks", semester: 5, branchId: 3 },
-  { id: 12, courseCode: "CS-401", courseName: "Machine Learning", semester: 7, branchId: 3 },
-  { id: 13, courseCode: "CS-402", courseName: "Compiler Design", semester: 7, branchId: 3 },
-  { id: 14, courseCode: "EE-101", courseName: "Electric Circuits", semester: 1, branchId: 4 },
-  { id: 15, courseCode: "EE-201", courseName: "Signals & Systems", semester: 3, branchId: 4 },
-  { id: 16, courseCode: "EE-301", courseName: "Power Electronics", semester: 5, branchId: 4 },
-  { id: 17, courseCode: "EE-401", courseName: "Control Systems", semester: 7, branchId: 4 },
-  { id: 18, courseCode: "ME-101", courseName: "Engineering Drawing", semester: 1, branchId: 5 },
-  { id: 19, courseCode: "ME-201", courseName: "Thermodynamics", semester: 3, branchId: 5 },
-  { id: 20, courseCode: "ME-301", courseName: "Fluid Mechanics", semester: 5, branchId: 5 },
-  { id: 21, courseCode: "ME-401", courseName: "Heat Transfer", semester: 7, branchId: 5 },
-  { id: 22, courseCode: "CE-101", courseName: "Engineering Mechanics", semester: 1, branchId: 6 },
-  { id: 23, courseCode: "CE-201", courseName: "Structural Analysis", semester: 3, branchId: 6 },
-  { id: 24, courseCode: "CE-301", courseName: "Geotechnical Engineering", semester: 5, branchId: 6 },
+  { id: "c-ma-1", courseCode: "MA-101", courseName: "Calculus & Linear Algebra", semester: 1, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-2", courseCode: "MA-102", courseName: "Probability & Statistics", semester: 2, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-3", courseCode: "MA-201", courseName: "Differential Equations", semester: 3, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ma-4", courseCode: "MA-202", courseName: "Numerical Methods", semester: 4, branchId: "branch-ma", component: "BSC" },
+  { id: "c-ph-5", courseCode: "PH-101", courseName: "Classical Mechanics", semester: 1, branchId: "branch-ph", component: "BSC" },
+  { id: "c-ph-6", courseCode: "PH-201", courseName: "Quantum Mechanics I", semester: 3, branchId: "branch-ph", component: "BSC" },
+  { id: "c-ph-7", courseCode: "PH-301", courseName: "Solid State Physics", semester: 5, branchId: "branch-ph", component: "PCC" },
+  { id: "c-cs-8", courseCode: "CS-201", courseName: "Data Structures & Algorithms", semester: 3, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-9", courseCode: "CS-202", courseName: "Discrete Mathematics", semester: 4, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-10", courseCode: "CS-301", courseName: "Operating Systems", semester: 5, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-11", courseCode: "CS-302", courseName: "Computer Networks", semester: 5, branchId: "branch-cs", component: "PCC" },
+  { id: "c-cs-12", courseCode: "CS-401", courseName: "Machine Learning", semester: 7, branchId: "branch-cs", component: "PEC" },
+  { id: "c-cs-13", courseCode: "CS-402", courseName: "Compiler Design", semester: 7, branchId: "branch-cs", component: "PCC" },
+  { id: "c-ee-14", courseCode: "EE-101", courseName: "Electric Circuits", semester: 1, branchId: "branch-ee", component: "ESC" },
+  { id: "c-ee-15", courseCode: "EE-201", courseName: "Signals & Systems", semester: 3, branchId: "branch-ee", component: "PCC" },
+  { id: "c-ee-16", courseCode: "EE-301", courseName: "Power Electronics", semester: 5, branchId: "branch-ee", component: "PCC" },
+  { id: "c-ee-17", courseCode: "EE-401", courseName: "Control Systems", semester: 7, branchId: "branch-ee", component: "PEC" },
+  { id: "c-me-18", courseCode: "ME-101", courseName: "Engineering Drawing", semester: 1, branchId: "branch-me", component: "ESC" },
+  { id: "c-me-19", courseCode: "ME-201", courseName: "Thermodynamics", semester: 3, branchId: "branch-me", component: "PCC" },
+  { id: "c-me-20", courseCode: "ME-301", courseName: "Fluid Mechanics", semester: 5, branchId: "branch-me", component: "PCC" },
+  { id: "c-me-21", courseCode: "ME-401", courseName: "Heat Transfer", semester: 7, branchId: "branch-me", component: "PEC" },
+  { id: "c-ce-22", courseCode: "CE-101", courseName: "Engineering Mechanics", semester: 1, branchId: "branch-ce", component: "ESC" },
+  { id: "c-ce-23", courseCode: "CE-201", courseName: "Structural Analysis", semester: 3, branchId: "branch-ce", component: "PCC" },
+  { id: "c-ce-24", courseCode: "CE-301", courseName: "Geotechnical Engineering", semester: 5, branchId: "branch-ce", component: "PCC" },
+  { id: "c-oec-1", courseCode: "MTO-103", courseName: "Materials Engineering Fundamentals", semester: 0, branchId: "branch-me", component: "OEC", components: ["OEC"], department: "Department of Metallurgical & Materials Engineering" },
+  { id: "c-oec-2", courseCode: "HSS-201", courseName: "Economics for Engineers", semester: 0, branchId: "branch-cs", component: "HSSEC", components: ["HSSEC"], department: "Department of Humanities and Social Sciences" },
+  { id: "c-oec-3", courseCode: "MSI-101", courseName: "Fundamentals of Management", semester: 0, branchId: "branch-cs", component: "OEC", components: ["OEC"], department: "Department of Management Studies" },
+  { id: "c-oec-4", courseCode: "CS-451", courseName: "Introduction to Artificial Intelligence", semester: 0, branchId: "branch-cs", component: "OEC", components: ["OEC"], department: "Department of Computer Science & Engineering" },
+  { id: "c-oec-5", courseCode: "EE-391", courseName: "Renewable Energy Systems", semester: 0, branchId: "branch-ee", component: "OEC", components: ["OEC"], department: "Department of Electrical Engineering" },
+  { id: "c-oec-6", courseCode: "MA-209", courseName: "Applied Linear Algebra", semester: 0, branchId: "branch-ma", component: "MSC", components: ["MSC"], department: "Department of Mathematics" },
 ];
 
 let nextCourseId = 25;
 
 interface SeedFile {
-  id: number;
+  id: string;
   name: string;
   courseCode: string;
   status: string;
@@ -74,14 +76,32 @@ interface SeedFile {
   type: SPFile["type"];
 }
 
-let fileId = 1000;
+function generateUUID(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return (
+    "00000000-0000-4000-8000-" +
+    Math.random().toString(16).substring(2, 14).padStart(12, "0")
+  );
+}
+
+let fileSeedCounter = 1;
 function seed(
   courseCode: string,
   name: string,
   type: SPFile["type"],
   description = "Shared by a senior, verified by moderators.",
 ): SeedFile {
-  return { id: fileId++, name, courseCode, status: "approved", description, type };
+  const hex = (fileSeedCounter++).toString(16).padStart(12, "0");
+  return {
+    id: `00000000-0000-4000-8000-${hex}`,
+    name,
+    courseCode,
+    status: "approved",
+    description,
+    type,
+  };
 }
 
 const FILES: SeedFile[] = [
@@ -119,42 +139,85 @@ const FILES: SeedFile[] = [
 
 const ACTIVITIES: SPActivity[] = [
   {
-    id: 900,
+    id: "00000000-0000-4000-8000-000000000900",
     name: "CS-401",
     type: "notes",
     description: "Shrinkage Methods in Statistical Learning — full unit notes",
     status: "pending",
+    userName: MOCK_USER.name,
+    isSelf: true,
+    kind: "upload",
   },
   {
-    id: 901,
+    id: "00000000-0000-4000-8000-000000000901",
     name: "EE-401",
     type: "pyq",
     description: "Root Locus PYQ set from 2023 end-sem",
     status: "approved",
+    userName: MOCK_USER.name,
+    isSelf: true,
+    kind: "request",
   },
   {
-    id: 902,
+    id: "00000000-0000-4000-8000-000000000902",
     name: "ME-301",
     type: "tutorial",
-    description: "Boundary layer tutorial sheets (scanned)",
+    description: "Boundary layer tutorial sheets (scanned) - low quality scan",
     status: "rejected",
+    userName: "Priya Patel",
+    isSelf: false,
+    kind: "upload",
   },
   {
-    id: 903,
+    id: "00000000-0000-4000-8000-000000000903",
     name: "MA-202",
     type: "notes",
     description: "Interpolation & curve fitting worked notes",
     status: "pending",
+    userName: "Rohan Gupta",
+    isSelf: false,
+    kind: "request",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000904",
+    name: "CS-201",
+    type: "book",
+    description: "Reported corrupted download link on CLRS Chapter 4",
+    status: "approved",
+    userName: MOCK_USER.name,
+    isSelf: true,
+    kind: "report",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000905",
+    name: "PH-201",
+    type: "pyq",
+    description: "Reported wrong year label on 2022 mid-sem paper",
+    status: "rejected",
+    userName: "Ananya Sen",
+    isSelf: false,
+    kind: "report",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000906",
+    name: "CE-101",
+    type: "notes",
+    description: "Engineering Mechanics Truss Analysis handwritten sheets",
+    status: "pending",
+    userName: "Karan Verma",
+    isSelf: false,
+    kind: "upload",
   },
 ];
 
-// Mutable per-session pin / bookmark sets (like SharedPreferences-backed lists).
-let pins: Set<number> = new Set([3, 8]);
-let bookmarks: Set<number> = new Set(
-  FILES.filter((f) => f.courseCode === "CS-201" || f.id === 16)
+// Mutable per-session pin / bookmark sets.
+let pins: Set<string> = new Set(["c-ma-3", "c-cs-8"]);
+let bookmarks: Set<string> = new Set(
+  FILES.filter((f) => f.courseCode === "CS-201")
     .slice(0, 4)
     .map((f) => f.id),
 );
+let pendingUpload: SPFile | null = null;
 
 function delay<T>(value: T, ms = 220 + Math.random() * 180): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
@@ -189,36 +252,58 @@ export const mockRemote = {
     return delay(COURSES.filter((c) => pins.has(c.id)));
   },
 
-  async fetchCourses(branchId: number): Promise<Course[]> {
-    return delay(COURSES.filter((c) => c.branchId === branchId));
+  async fetchCourses(branchId: string, component?: string): Promise<Course[]> {
+    return delay(
+      COURSES.filter(
+        (c) => c.branchId === branchId && (!component || c.component === component),
+      ),
+    );
+  },
+
+  async fetchCampusElectives(params?: { component?: string; department?: string }): Promise<Course[]> {
+    return delay(
+      COURSES.filter(
+        (c) =>
+          (c.components?.includes("OEC") ||
+            c.components?.includes("HSSEC") ||
+            c.components?.includes("MSC") ||
+            c.component === "OEC" ||
+            c.component === "HSSEC" ||
+            c.component === "MSC") &&
+          (!params?.component ||
+            c.component === params.component ||
+            c.components?.includes(params.component)) &&
+          (!params?.department || c.department === params.department),
+      ),
+    );
   },
 
   async fetchFiles(courseCode: string): Promise<SPFile[]> {
     return delay(FILES.filter((f) => f.courseCode === courseCode).map(fileOf));
   },
 
-  async fetchFile(_fileId: number): Promise<string> {
+  async fetchFile(_fileId: string): Promise<string> {
     return delay(
       URL.createObjectURL(new Blob([DEMO_DOC_HTML], { type: "text/html" })),
     );
   },
 
-  async addPin(courseId: number): Promise<void> {
+  async addPin(courseId: string): Promise<void> {
     pins.add(courseId);
     await delay(undefined);
   },
 
-  async removePin(courseId: number): Promise<void> {
+  async removePin(courseId: string): Promise<void> {
     pins.delete(courseId);
     await delay(undefined);
   },
 
-  async addBookmark(fileIdArg: number): Promise<void> {
+  async addBookmark(fileIdArg: string): Promise<void> {
     bookmarks.add(fileIdArg);
     await delay(undefined);
   },
 
-  async removeBookmark(fileIdArg: number): Promise<void> {
+  async removeBookmark(fileIdArg: string): Promise<void> {
     bookmarks.delete(fileIdArg);
     await delay(undefined);
   },
@@ -240,26 +325,53 @@ export const mockRemote = {
     onProgress(100);
   },
 
-  async uploadFile(): Promise<{ s3Url: string; fileId: number }> {
+  async uploadFile(file?: SPFile): Promise<{
+    s3Url: string;
+    fileId: string;
+    fields?: Record<string, string>;
+    method?: string;
+  }> {
     await delay(undefined);
-    return { s3Url: "mock://s3", fileId: 5000 + Math.floor(Math.random() * 1000) };
+    const fileId = generateUUID();
+    if (file) {
+      pendingUpload = { ...file, id: fileId };
+    }
+    return { s3Url: "mock://s3", fileId };
   },
 
   async uploadFileToS3Bucket(): Promise<void> {
     await delay(undefined);
   },
 
-  async uploadFileComplete(_fileId: number): Promise<void> {
+  async uploadFileComplete(_fileId: string): Promise<void> {
+    if (pendingUpload) {
+      ACTIVITIES.unshift({
+        id: generateUUID(),
+        name: pendingUpload.courseCode || "Uploaded Material",
+        type: pendingUpload.type,
+        description: pendingUpload.description || pendingUpload.name,
+        status: "pending",
+        userId: MOCK_USER.id,
+        userName: MOCK_USER.name,
+        userEmail: MOCK_USER.email,
+        kind: "upload",
+      });
+      pendingUpload = null;
+    }
     await delay(undefined);
   },
 
   async sendFileRequest(request: SPRequest): Promise<string> {
-    ACTIVITIES.push({
-      id: 1000 + ACTIVITIES.length,
+    ACTIVITIES.unshift({
+      id: generateUUID(),
       name: request.name,
       type: request.type,
       description: request.description,
       status: "pending",
+      userId: MOCK_USER.id,
+      userName: MOCK_USER.name,
+      userEmail: MOCK_USER.email,
+      kind: "request",
     });
     await delay(undefined);
     return "received";
@@ -270,10 +382,21 @@ export const mockRemote = {
   },
 
   async fileReport(request: {
-    fileId: number;
+    fileId: string;
     types: ReportType[];
     description: string;
   }): Promise<unknown> {
+    ACTIVITIES.unshift({
+      id: generateUUID(),
+      name: request.fileId,
+      type: "other",
+      description: request.description ? `Report: ${request.description}` : `Report: Issue on ${request.fileId}`,
+      status: "pending",
+      userId: MOCK_USER.id,
+      userName: MOCK_USER.name,
+      userEmail: MOCK_USER.email,
+      kind: "report",
+    });
     await delay(undefined);
     return { reported: request.fileId, types: request.types.length };
   },
@@ -308,6 +431,5 @@ export const mockAuth = {
   async logout(): Promise<void> {
     localStorage.removeItem("x-auth-token");
     localStorage.removeItem("cached_user_data");
-    void prefs;
   },
 };

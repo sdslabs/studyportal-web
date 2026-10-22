@@ -54,29 +54,26 @@ export function TopBar() {
     );
   }
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
   return (
     <header className="sp-topbar">
-      <button
-        className="sp-brand"
-        onClick={() => nav.push({ type: "home" })}
-        aria-label="StudyPortal home"
-      >
-        <img src="/svgs/logo.png" alt="" />
-        <span>StudyPortal</span>
-      </button>
+      <div className="sp-topbar-brand-area">
+        <button
+          className="sp-brand"
+          onClick={() => nav.switchTab(0)}
+          aria-label="StudyPortal home"
+        >
+          <img src="/svgs/logo.png" alt="" />
+          <span>StudyPortal</span>
+        </button>
+      </div>
 
       <div className="sp-topbar-search">
         <GlobalSearch />
       </div>
 
       <div className="sp-topbar-actions">
-        <button className="sp-btn-primary sp-topbar-upload" onClick={() => nav.push({ type: "upload" })}>
-          <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z" />
-          </svg>
-          <span>Upload</span>
-        </button>
-
         <div className="sp-account" ref={menuRef}>
           <button
             className={`sp-avatar-btn${menuOpen ? " open" : ""}`}
@@ -85,8 +82,13 @@ export function TopBar() {
             aria-expanded={menuOpen}
             aria-label="Account menu"
           >
-            {user != null && user.avatar !== "" ? (
-              <img src={user.avatar} alt="" />
+            {user != null && user.avatar !== "" && !avatarFailed ? (
+              <img
+                src={user.avatar}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarFailed(true)}
+              />
             ) : (
               <span className="sp-avatar-fallback">{initial || "S"}</span>
             )}
@@ -94,21 +96,26 @@ export function TopBar() {
           {menuOpen && (
             <div className="sp-account-menu" role="menu">
               {user != null ? (
-                <div className="sp-account-head">
+                <button
+                  type="button"
+                  className="sp-account-head sp-account-head-btn"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    nav.switchTab(2);
+                  }}
+                  title="View Profile"
+                >
                   <span className="name">{user.name}</span>
                   <span className="email">{user.email}</span>
-                </div>
+                </button>
               ) : (
                 <div className="sp-account-head">
                   <span className="email">Loading account…</span>
                 </div>
               )}
               <div className="sp-account-sep" />
-              {menuItem("Upload files", "/svgs/upload.svg", () =>
-                nav.push({ type: "upload" }),
-              )}
-              {menuItem("Request files", "/svgs/request.svg", () =>
-                nav.push({ type: "request" }),
+              {menuItem("Profile", "/svgs/profile_icon_inactive.svg", () =>
+                nav.switchTab(2),
               )}
               {menuItem("Activity", "/svgs/activity.svg", () =>
                 nav.push({ type: "activity" }),

@@ -41,7 +41,7 @@ export type SPPage =
   | { type: "seeAllRecent" }
   | { type: "seeAllBookmarked" }
   | { type: "seeAllDownloaded" }
-  | { type: "courseList"; branchId: number; branchName: string }
+  | { type: "courseList"; branchId: string; branchName: string; branchColor?: string }
   | { type: "filesList"; courseCode: string }
   | { type: "upload" }
   | { type: "request" }
@@ -50,6 +50,8 @@ export type SPPage =
 interface DestinationNavValue {
   push(page: SPPage): void;
   pop(): void;
+  /** Switch to a root destination tab by index (0=Home, 1=Explore, 2=Profile). */
+  switchTab(index: number, page?: SPPage): void;
 }
 
 const DestinationNavContext = createContext<DestinationNavValue | null>(null);
@@ -70,13 +72,18 @@ const INITIAL_NAV: SPNavState = {
   rootStack: [],
 };
 
-/** First state for this mount: an entry written by us earlier (a reload, or
- * back/forward into the app) restores verbatim; a bare deep link is derived
- * from the path alone. */
+/** First state for this mount: restore history state only if its visible
+ * address matches the current browser URL; otherwise parse the URL afresh so
+ * visiting /profile never gets stuck on a previously pushed /upload or /activity. */
 function initialNav(): SPNavState {
-  return isNavState(window.history.state)
-    ? window.history.state
-    : parsePath(window.location.pathname + window.location.search);
+  const parsed = parsePath(window.location.pathname + window.location.search);
+  if (isNavState(window.history.state)) {
+    const historyState = window.history.state;
+    if (urlFor(historyState) === urlFor(parsed)) {
+      return historyState;
+    }
+  }
+  return parsed;
 }
 
 /**
@@ -97,6 +104,15 @@ export const RootNavigator = {
     if (rootStackState.length === 0) return;
     rootStackState = rootStackState.slice(0, -1);
     rootStackListener?.(rootStackState);
+  },
+};
+
+type TabSwitchListener = (index: number, page?: SPPage) => void;
+let tabSwitchListener: TabSwitchListener | null = null;
+
+export const TabNavigator = {
+  switchTab(index: number, page?: SPPage): void {
+    tabSwitchListener?.(index, page);
   },
 };
 
@@ -182,24 +198,54 @@ export function StudyPortalMain({
   const onTap = useCallback(
     (value: number) => {
       const prev = navRef.current;
-      // Tapping the destination already shown returns it to its root.
-      if (value === prev.currentIndex) {
-        if (prev.stacks[value].length > 1) {
-          commit({
-            ...prev,
-            stacks: prev.stacks.map((s, i) =>
-              i === value ? s.slice(0, 1) : s,
-            ),
-          });
-        }
+      if (
+        prev.currentIndex === value &&
+        prev.stacks[value].length === 1 &&
+        prev.rootStack.length === 0
+      ) {
         return;
       }
-      commit({ ...prev, currentIndex: value });
+      commit({
+        ...prev,
+        currentIndex: value,
+        stacks: prev.stacks.map((s, i) =>
+          i === value ? (s.length === 1 ? s : [ROOTS[value]]) : s,
+        ),
+        rootStack: [],
+      });
     },
     [commit],
   );
 
-  const navValue = useMemo(() => ({ push, pop }), [push, pop]);
+  const switchTab = useCallback(
+    (index: number, page?: SPPage) => {
+      const prev = navRef.current;
+      if (page != null) {
+        // Switch tab and immediately push a sub-page onto it.
+        commit({
+          ...prev,
+          currentIndex: index,
+          stacks: prev.stacks.map((s, i) =>
+            i === index ? [ROOTS[index], page] : s,
+          ),
+          rootStack: [],
+        });
+      } else {
+        // Just switch tab, resetting it to its root.
+        commit({
+          ...prev,
+          currentIndex: index,
+          stacks: prev.stacks.map((s, i) =>
+            i === index ? [ROOTS[index]] : s,
+          ),
+          rootStack: [],
+        });
+      }
+    },
+    [commit],
+  );
+
+  const navValue = useMemo(() => ({ push, pop, switchTab }), [push, pop, switchTab]);
 
   // Root-navigator stack (pages covering the entire window). RootNavigator
   // is a module singleton callable from anywhere (e.g. the success dialog),
@@ -208,17 +254,21 @@ export function StudyPortalMain({
   useEffect(() => {
     rootStackListener = (rootStack) =>
       commit({ ...navRef.current, rootStack: [...rootStack] });
+    tabSwitchListener = (index, page) => switchTab(index, page);
     return () => {
       rootStackListener = null;
+      tabSwitchListener = null;
     };
-  }, [commit]);
+  }, [commit, switchTab]);
 
   const rootNavValue = useMemo(
     () => ({
       push: (p: SPPage) => RootNavigator.push(p),
       pop: () => RootNavigator.pop(),
+      // Root overlay doesn't own tabs — delegate to the outer switchTab.
+      switchTab: (index: number, page?: SPPage) => switchTab(index, page),
     }),
-    [],
+    [switchTab],
   );
 
   const withNav = (node: ReactNode, nav: DestinationNavValue) => (
@@ -228,19 +278,27 @@ export function StudyPortalMain({
   );
 
   /** A destination scrolls as a document; the site footer ends every page. */
-  const destination = (stack: SPPage[], key: string, hidden: boolean) => (
-    <div
-      key={key}
-      className="sp-destination"
-      style={hidden ? { visibility: "hidden" } : undefined}
-      aria-hidden={hidden}
-    >
-      <div className="sp-dest-inner">
-        {renderPage(stack[stack.length - 1])}
-        <SPFooter />
+  const destination = (stack: SPPage[], key: string, hidden: boolean) => {
+    const page = stack[stack.length - 1];
+    const isProfile = page?.type === "profile";
+    return (
+      <div
+        key={key}
+        className={`sp-destination${isProfile ? " sp-destination-profile" : ""}${hidden ? " sp-dest-hidden" : ""}`}
+        style={
+          hidden
+            ? { visibility: "hidden", pointerEvents: "none", zIndex: 0 }
+            : { zIndex: 1 }
+        }
+        aria-hidden={hidden}
+      >
+        <div className={`sp-dest-inner${isProfile ? " sp-dest-inner-profile" : ""}`}>
+          {renderPage(page)}
+          <SPFooter />
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const stacksContent = stacks.map((stack, i) =>
     destination(stack, String(i), i !== currentIndex),
@@ -262,8 +320,7 @@ export function StudyPortalMain({
     // Phone layout: bottom tabs stay; pushed routes cover everything.
     const currentStack = stacks[currentIndex];
     return withNav(
-      <div className="sp-shell">
-        <TopBar />
+      <div className="sp-shell sp-mobile-shell">
         {currentStack.length > 1 ? (
           <div className="sp-body">{destination(currentStack, "top", false)}</div>
         ) : (
