@@ -875,9 +875,8 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           onScroll={handleViewportScroll}
         >
           {loading && (
-            <div className="sp-pdf-state-card">
+            <div className="sp-pdf-state-card" aria-label="Loading document">
               <div className="sp-pdf-spinner" />
-              <p className="sp-pdf-state-text">{loadingMsg}</p>
             </div>
           )}
 

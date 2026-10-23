@@ -2803,12 +2803,13 @@ body.sp-dark .sp-dept-select {
 .sp-activity-card .texts {
   flex: 1;
   margin-left: 14px;
-  min-width: 0;
+  min-width: 120px;
 }
 .sp-activity-card .name {
   font-size: 14px;
   font-weight: 600;
   color: var(--sp-heading);
+  word-break: break-word;
 }
 .sp-activity-card .desc {
   font-size: 13px;
@@ -2816,6 +2817,7 @@ body.sp-dark .sp-dept-select {
   color: var(--sp-hint-grey);
   margin-top: 3px;
   line-height: 1.4;
+  word-break: break-word;
 }
 .sp-activity-right {
   display: flex;
@@ -2826,6 +2828,7 @@ body.sp-dark .sp-dept-select {
   margin-left: 14px;
   flex-shrink: 0;
   text-align: right;
+  min-width: 0;
 }
 .sp-kind-badge {
   display: inline-flex;
@@ -2851,7 +2854,7 @@ body.sp-dark .sp-kind-badge svg {
 .sp-activity-submitted-by {
   font-size: 11.5px;
   color: var(--sp-hint-grey);
-  white-space: nowrap;
+  word-break: break-word;
 }
 .sp-activity-submitted-by .submitter {
   color: var(--sp-body-text);
@@ -2859,6 +2862,54 @@ body.sp-dark .sp-kind-badge svg {
 }
 body.sp-dark .sp-activity-submitted-by .submitter {
   color: #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  .sp-activity-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 12px 14px;
+    row-gap: 8px;
+    column-gap: 12px;
+  }
+  .sp-activity-card .texts {
+    flex: 1 1 calc(100% - 60px);
+    margin-left: 0;
+    min-width: 0;
+  }
+  .sp-activity-card .name {
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+  .sp-activity-card .desc {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .sp-activity-right {
+    flex: 1 1 100%;
+    margin-left: 0;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 8px;
+    border-top: 1px solid var(--sp-stroke-grey);
+    text-align: left;
+    gap: 8px;
+  }
+  .sp-activity-submitted-by {
+    font-size: 11px;
+    white-space: normal;
+    word-break: break-word;
+    flex: 1;
+    min-width: 0;
+    order: 1;
+  }
+  .sp-kind-badge {
+    font-size: 12.5px;
+    flex-shrink: 0;
+    order: 2;
+  }
 }
 .sp-activity-controls {
   display: flex;
@@ -4401,6 +4452,12 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   box-sizing: border-box;
   z-index: 10;
   font-family: "Poppins", sans-serif;
+}
+.sp-pdf-state-card:not(.error) {
+  width: auto;
+  min-width: 68px;
+  padding: 18px 20px;
+  border-radius: 14px;
 }
 .sp-pdf-state-card.error {
   border-top: 4px solid var(--sp-red);
