@@ -205,7 +205,7 @@ export function SeeAllPinnedPage() {
   const { pins, user } = store;
   const userEmail = user.status === "loaded" ? user.data.email : null;
   const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
-  const { branch, suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
+  const { suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
 
   if (pins.status === "failure")
     return (
@@ -225,7 +225,7 @@ export function SeeAllPinnedPage() {
           <div className="sp-box" style={{ margin: "20px 0", padding: "20px 16px" }}>
             <div className="sp-pinned-suggestions-head" style={{ marginBottom: 16 }}>
               <span className="sp-pinned-suggestions-sub">
-                Suggested for {branch?.name ?? "your branch"}
+                Suggested for you
               </span>
               <button
                 type="button"

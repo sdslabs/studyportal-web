@@ -43,14 +43,14 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
   const nav = useDestinationNav();
   const userEmail = user.status === "loaded" ? user.data.email : null;
   const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
-  const { branch, suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
+  const { suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
 
   return (
     <div className="sp-box">
       <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
       <div style={{ height: 16 }} />
       {(pins.status === "loading" || pins.status === "initial") && (
-        <div style={{ height: 160 }}>
+        <div className="sp-file-section-loading" style={{ height: 160 }}>
           <Loader />
         </div>
       )}
@@ -70,7 +70,7 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
             <div className="sp-pinned-suggestions-wrap">
               <div className="sp-pinned-suggestions-head">
                 <span className="sp-pinned-suggestions-sub">
-                  Suggested for {branch?.name ?? "your branch"}
+                  Suggested for you
                 </span>
                 <button
                   type="button"
@@ -164,7 +164,7 @@ function FileListBody({
 }) {
   if (state.status === "loading" || state.status === "initial")
     return (
-      <div className="sp-file-section-body" style={{ height: 160 }}>
+      <div className="sp-file-section-body sp-file-section-loading" style={{ height: 160 }}>
         <Loader />
       </div>
     );

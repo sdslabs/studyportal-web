@@ -29,15 +29,18 @@ function triggerDownload(blob: Blob, fileName: string) {
   }
 }
 
-// Configure worker safely
+// Configure worker safely.
+// Note: We deliberately use /pdf.worker.min.js with the standard .js extension
+// rather than referencing .mjs files directly. Production static file hosts (e.g., Nginx)
+// frequently lack .mjs in their mime.types and serve .mjs with "application/octet-stream",
+// causing browsers to block module worker instantiation due to strict MIME type enforcement.
 if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
   try {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
-      import.meta.url
-    ).toString();
+    const base = import.meta.env?.BASE_URL || "/";
+    const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = `${normalizedBase}pdf.worker.min.js`;
   } catch {
-    // If worker URL resolution fails, pdfjs falls back to main-thread processing
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
   }
 }
 
@@ -112,8 +115,10 @@ function PdfPageView({
     ? pageNaturalDims.height
     : (isSideways ? (defaultDimensions?.width || 595) : (defaultDimensions?.height || 842));
 
-  // Available width inside modal (minus 48px margin for clean breathing room)
-  const availableWidth = Math.max(280, (containerWidth || 860) - 48);
+  // Available width inside modal: 12px margins on mobile for edge-to-edge reading, 48px on desktop
+  const isMobile = (containerWidth || 860) <= 768;
+  const horizontalPadding = isMobile ? 12 : 48;
+  const availableWidth = Math.max(260, (containerWidth || 860) - horizontalPadding);
   // Target width for 100% fit-to-width: caps at availableWidth, with a standard reading max of 920px
   const targetFitWidth = Math.min(availableWidth, 920);
   const baseFitScale = targetFitWidth / (unscaledW || 595);
@@ -149,7 +154,8 @@ function PdfPageView({
         });
 
         // Compute exact fit-to-width scale for this page
-        const pageAvailableWidth = Math.max(280, (containerWidth || 860) - 48);
+        const isMobileView = (containerWidth || 860) <= 768;
+        const pageAvailableWidth = Math.max(260, (containerWidth || 860) - (isMobileView ? 12 : 48));
         const pageTargetFitWidth = Math.min(pageAvailableWidth, 920);
         const pageFitScale = pageTargetFitWidth / (unscaledVp.width || 595);
         const pageEffectiveScale = pageFitScale * scale;
@@ -248,10 +254,24 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
   const [containerWidth, setContainerWidth] = useState<number>(() => {
     if (typeof window !== "undefined") {
-      return Math.min(1080, Math.max(320, Math.floor(window.innerWidth * 0.92)));
+      return window.innerWidth <= 768
+        ? window.innerWidth
+        : Math.min(1080, Math.max(320, Math.floor(window.innerWidth * 0.92)));
     }
     return 860;
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleResize = () => {
+      const w = window.innerWidth <= 768
+        ? window.innerWidth
+        : Math.min(1080, Math.max(320, Math.floor(window.innerWidth * 0.92)));
+      setContainerWidth(w);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [isSavingAs, setIsSavingAs] = useState(false);
@@ -666,13 +686,20 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
             aria-label="Close Preview (Esc)"
             title="Close (Esc)"
           >
-            <img
-              src="/svgs/close_button.svg"
-              alt=""
-              width={22}
-              height={22}
-              className="sp-pdf-close-icon"
-            />
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </header>
 

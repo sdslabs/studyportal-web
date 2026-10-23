@@ -189,4 +189,45 @@ describe("PdfPreviewModal", () => {
       expect(screen.getAllByText(/Saved/).length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it("closes the modal when Escape key is pressed", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
+    const onClose = vi.fn();
+
+    render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Offline")).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the preview canvas viewport cleanly without experimental switcher", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
+    const onClose = vi.fn();
+
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(viewport).toBeInTheDocument();
+
+    // The temporary tester widget should NOT be present
+    expect(screen.queryByText("Preview BG Color")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Open background color switcher")).not.toBeInTheDocument();
+  });
 });
+

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { StoreProvider } from "./store/store";
 import { SnackbarProvider, useSPSnackbar } from "./services/snackbar";
@@ -133,9 +133,49 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
     null,
   );
 
+  const previewFileRef = useRef(previewFile);
+  previewFileRef.current = previewFile;
+
+  // Listen for browser / mobile system Back button:
+  // When preview modal is active and popstate fires, dismiss the preview!
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const onPopState = () => {
+      if (previewFileRef.current != null) {
+        setPreviewFile(null);
+      }
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const openPreview = useCallback((file: import("./types").SPFile) => {
+    try {
+      if (typeof window !== "undefined" && window.history?.pushState) {
+        window.history.pushState(
+          { ...(window.history.state || {}), spModal: "pdf-preview" },
+          "",
+          window.location.href
+        );
+      }
+    } catch {}
+    setPreviewFile(file);
+  }, []);
+
+  const closePreview = useCallback(() => {
+    setPreviewFile(null);
+    try {
+      if (typeof window !== "undefined" && window.history.state?.spModal === "pdf-preview") {
+        window.history.back();
+      }
+    } catch {}
+  }, []);
+
   const host: UIHostValue = {
     openReportSheet: (file) => setReportFile(file),
-    openPreview: (file) => setPreviewFile(file),
+    openPreview,
     showSuccess: (spec) => setSuccess(spec),
     showLogoutDialog: (onConfirm) => setLogoutConfirm(() => onConfirm),
   };
@@ -146,7 +186,7 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
       {previewFile != null && (
         <PdfPreviewModal
           file={previewFile}
-          onClose={() => setPreviewFile(null)}
+          onClose={closePreview}
         />
       )}
       {reportFile != null && (
