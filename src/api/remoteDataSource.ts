@@ -2,6 +2,7 @@
 import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockRemote } from "./mock";
 import { fileHistory } from "../services/fileHistory";
+import { offlineStorage } from "../services/offlineStorage";
 import { withDeadline, isTransferInterrupted, TRANSFER_IDLE_TIMEOUT_MS } from "../services/deadline";
 import {
   fileFromJson,
@@ -180,6 +181,37 @@ export const remoteDataSource = {
     }
   },
 
+  async fetchSuggestedCourses(branchId: string, signal?: AbortSignal): Promise<Course[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchCourses(branchId);
+
+    try {
+      const query = new URLSearchParams({ branch_id: branchId });
+      const res = await transport(
+        "GET",
+        `${BACKEND_URL}/api/courses/?${query.toString()}`,
+        undefined,
+        true,
+        signal,
+      );
+      checkStatus(res, 200, "Failed to load suggested courses");
+      const responseData = dataEnvelope(res.bodyText);
+      if (responseData["data"] == null)
+        throw new ServerException("No Courses");
+      return (responseData["data"] as CourseResponseDTO[]).map((c) => ({
+        id: c.id,
+        courseCode: c.course_code,
+        courseName: c.course_name,
+        semester: c.semester,
+        component: c.component ?? null,
+        components: c.components ?? [],
+        department: c.department,
+      }));
+    } catch (e) {
+      if (e instanceof ServerException) throw e;
+      throw new ServerException(String(e));
+    }
+  },
+
   async fetchCampusElectives(params?: { component?: string; department?: string }, signal?: AbortSignal): Promise<Course[]> {
     if (MOCK_BACKEND) return mockRemote.fetchCampusElectives(params);
 
@@ -323,6 +355,8 @@ export const remoteDataSource = {
       await localFileStore.download({
         url: file.s3Url.trim(),
         fileName,
+        fileId: file.id,
+        courseCode: file.courseCode,
         onProgress,
         signal,
       });
@@ -608,11 +642,15 @@ export const localFileStore = {
   async download({
     url,
     fileName,
+    fileId,
+    courseCode,
     onProgress,
     signal,
   }: {
     url: string;
     fileName: string;
+    fileId?: string;
+    courseCode?: string;
     onProgress: (p: number) => void;
     signal?: AbortSignal;
   }): Promise<void> {

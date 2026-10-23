@@ -34,37 +34,12 @@ export function FileTile({
   const opening = useRef<AbortController | null>(null);
   useEffect(() => () => opening.current?.abort(), []);
 
-  // The tap on the tile itself — mirrors InkWell.onTap in FileTileView for
-  // the web platform: claim a tab synchronously, then resolve a signed URL.
-  async function openFile() {
+  // The tap on the tile itself: open the in-page PDF preview modal
+  // and record the document in recent files.
+  function openFile() {
     if (!getIsDownloading()) {
-      opening.current?.abort();
-      const controller = new AbortController();
-      opening.current = controller;
-      try {
-        const opened = await localFileStore.open({
-          fileName: fileNameOf(file),
-          signal: controller.signal,
-          resolveRemoteUrl: async signal => {
-            const signedUrl = await remoteDataSource.fetchFile(file.id, signal);
-            if (signedUrl != null && signedUrl.trim() !== "") {
-              file.s3Url = signedUrl;
-            }
-            return signedUrl;
-          },
-        });
-        if (opened) {
-          await store.setRecent(file);
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes("NoSuchKey") || msg.includes("not found on storage server") || msg.includes("not exist on storage server") || msg.includes("not found in storage")) {
-          snackbar(`File unavailable: "${file.name}" was not found on storage server. You can report this file.`);
-        } else {
-          const cleanMsg = msg.replace(/^Error:\s*/i, "").trim();
-          snackbar(cleanMsg || "Unable to open file. Please try again.");
-        }
-      }
+      void store.setRecent(file);
+      uiHost.openPreview(file);
     } else {
       snackbar("A file is already downloading");
     }

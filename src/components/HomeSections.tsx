@@ -2,6 +2,7 @@
 /// and downloaded_section.dart — the white section cards on the Home page.
 import type { Course, SPFile } from "../types";
 import { useStore, type Loadable } from "../store/store";
+import { useDestinationNav } from "../navigation/StudyPortalMain";
 import { Loader } from "./Loader";
 import { MoreInfoButton, RightCaret } from "./MoreInfoButton";
 import { CourseCard } from "./Cards";
@@ -35,8 +36,15 @@ function SeeAllAction({ onSeeAll }: { onSeeAll?: () => void }) {
   );
 }
 
+import { useBranchSuggestedCourses } from "../services/branchSuggestions";
+
 export function PinnedSection({ onTap }: { onTap: () => void }) {
-  const { pins, getPins } = useStore();
+  const { pins, getPins, user } = useStore();
+  const nav = useDestinationNav();
+  const userEmail = user.status === "loaded" ? user.data.email : null;
+  const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
+  const { branch, suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
+
   return (
     <div className="sp-box">
       <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
@@ -58,9 +66,70 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
       )}
       {pins.status === "loaded" &&
         (pins.data.length === 0 ? (
-          <div className="sp-section-empty-clean">
-            <span>No Pinned Courses</span>
-          </div>
+          suggestedCourses.length > 0 ? (
+            <div className="sp-pinned-suggestions-wrap">
+              <div className="sp-pinned-suggestions-head">
+                <span className="sp-pinned-suggestions-sub">
+                  Suggested for {branch?.name ?? "your branch"}
+                </span>
+                <button
+                  type="button"
+                  className="sp-pinned-explore-btn"
+                  onClick={() => nav.switchTab(1)}
+                >
+                  <span>Explore all</span>
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <polyline points="14 6 20 12 14 18" />
+                  </svg>
+                </button>
+              </div>
+              <div className="sp-pinned-strip" style={{ marginTop: 10 }}>
+                {suggestedCourses.map((course: Course) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    pinned={false}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="sp-section-empty-clean sp-pinned-empty">
+              <span className="sp-pinned-empty-title">No Pinned Courses</span>
+              <button
+                type="button"
+                className="sp-pinned-explore-btn"
+                onClick={() => nav.switchTab(1)}
+              >
+                <span>Explore courses</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <polyline points="14 6 20 12 14 18" />
+                </svg>
+              </button>
+            </div>
+          )
         ) : (
           <div className="sp-pinned-strip">
             {pins.data.map((course: Course) => (

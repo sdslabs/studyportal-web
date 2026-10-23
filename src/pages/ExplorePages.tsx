@@ -58,7 +58,7 @@ export function ExplorePage() {
         </div>
       </div>
       <div className="sp-mobile-global-search">
-        <GlobalSearch placeholder="Search departments, courses or files..." />
+        <GlobalSearch placeholder="Search departments, courses or your files..." />
       </div>
       <div className="sp-explore-tabs" role="tablist">
         {["Academics", "Campus Electives"].map((label, i) => (

@@ -280,7 +280,7 @@ export function GlobalSearch({
         <input
           ref={inputRef}
           value={query}
-          placeholder={placeholder ?? "Search departments, courses or files..."}
+          placeholder={placeholder ?? "Search departments, courses or your files..."}
           aria-label="Search StudyPortal"
           onChange={(e) => {
             setQuery(e.target.value);

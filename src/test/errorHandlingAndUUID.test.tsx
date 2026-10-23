@@ -89,6 +89,7 @@ describe("ReportSheet UI error handling", () => {
 
     const mockUIHost = {
       openReportSheet: vi.fn(),
+      openPreview: vi.fn(),
       showSuccess: vi.fn(),
       showLogoutDialog: vi.fn(),
     };
@@ -128,6 +129,7 @@ describe("ReportSheet UI error handling", () => {
     const onClose = vi.fn();
     const mockUIHost = {
       openReportSheet: vi.fn(),
+      openPreview: vi.fn(),
       showSuccess: vi.fn(),
       showLogoutDialog: vi.fn(),
     };

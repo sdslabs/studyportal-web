@@ -85,43 +85,69 @@ function SideTile({
 
 export function SPSideNav({
   currentIndex,
+  activePage,
   onTap,
   breakpoint,
 }: {
   currentIndex: number;
+  activePage?: SPPage;
   onTap: (i: number) => void;
   breakpoint: SPBreakpoint;
 }) {
   const showLabels = breakpoint === "expanded";
   const nav = useDestinationNav();
+
+  let activeKey: "home" | "explore" | "profile" | "upload" | "request" | "activity" = "home";
+  if (activePage?.type === "upload") activeKey = "upload";
+  else if (activePage?.type === "request") activeKey = "request";
+  else if (activePage?.type === "activity") activeKey = "activity";
+  else if (activePage?.type === "explore" || activePage?.type === "courseList" || activePage?.type === "filesList") activeKey = "explore";
+  else if (activePage?.type === "profile") activeKey = "profile";
+  else if (currentIndex === 1) activeKey = "explore";
+  else if (currentIndex === 2) activeKey = "profile";
+  else activeKey = "home";
+
   return (
     <nav
       className={`sp-side-nav${showLabels ? " expanded" : ""}`}
       aria-label="Primary"
     >
       <div className="sp-side-section" />
-      {DESTINATIONS.map((d, i) => (
-        <SideTile
-          key={d.label}
-          icon={<img src={i === currentIndex ? d.activeIcon : d.inactiveIcon} alt="" />}
-          label={d.label}
-          selected={i === currentIndex}
-          showLabels={showLabels}
-          onClick={() => onTap(i)}
-        />
-      ))}
+      {DESTINATIONS.map((d, i) => {
+        const isSelected =
+          (i === 0 && activeKey === "home") ||
+          (i === 1 && activeKey === "explore") ||
+          (i === 2 && activeKey === "profile");
+        return (
+          <SideTile
+            key={d.label}
+            icon={<img src={isSelected ? d.activeIcon : d.inactiveIcon} alt="" />}
+            label={d.label}
+            selected={isSelected}
+            showLabels={showLabels}
+            onClick={() => onTap(i)}
+          />
+        );
+      })}
 
       <div className="sp-side-divider" />
       {showLabels && <div className="sp-side-heading">Contribute</div>}
-      {CONTRIBUTE_ACTIONS.map((c) => (
-        <SideTile
-          key={c.label}
-          icon={<img src={c.icon} alt="" />}
-          label={c.label}
-          showLabels={showLabels}
-          onClick={() => nav.push(c.page)}
-        />
-      ))}
+      {CONTRIBUTE_ACTIONS.map((c) => {
+        const isSelected = activeKey === c.page.type;
+        return (
+          <SideTile
+            key={c.label}
+            icon={<img src={c.icon} alt="" />}
+            label={c.label}
+            selected={isSelected}
+            showLabels={showLabels}
+            onClick={() => {
+              if (activeKey === c.page.type) return;
+              nav.push(c.page);
+            }}
+          />
+        );
+      })}
     </nav>
   );
 }

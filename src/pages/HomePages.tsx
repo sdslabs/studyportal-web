@@ -29,19 +29,21 @@ export function PageHead({
   trail,
   action,
   onBack,
+  hideBackOnWeb,
 }: {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   trail?: string[];
   action?: React.ReactNode;
   onBack?: () => void;
+  hideBackOnWeb?: boolean;
 }) {
   const nav = useDestinationNav();
   const handleBack = onBack ?? nav.pop;
   const sub = subtitle ?? (trail && trail.length > 1 ? trail[0] : undefined);
 
   return (
-    <div className="sp-pagehead-bar">
+    <div className={`sp-pagehead-bar${hideBackOnWeb ? " sp-hide-back-on-web" : ""}`}>
       <button
         type="button"
         className="sp-back-btn"
@@ -127,7 +129,7 @@ export function HomePage() {
       </div>
 
       <div className="sp-mobile-global-search">
-        <GlobalSearch placeholder="Search departments, courses or files..." />
+        <GlobalSearch placeholder="Search departments, courses or your files..." />
       </div>
 
       <PinnedSection onTap={() => nav.push({ type: "seeAllPinned" })} />
@@ -191,13 +193,19 @@ function FailurePage({
   );
 }
 
+import { useBranchSuggestedCourses } from "../services/branchSuggestions";
+
 export function SeeAllPinnedPage() {
   const store = useStore();
+  const nav = useDestinationNav();
   useEffect(() => {
     void store.getPins();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { pins } = store;
+  const { pins, user } = store;
+  const userEmail = user.status === "loaded" ? user.data.email : null;
+  const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
+  const { branch, suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
 
   if (pins.status === "failure")
     return (
@@ -212,11 +220,78 @@ export function SeeAllPinnedPage() {
   return (
     <div className="sp-page">
       <PageHead title="Pinned courses" trail={["Pinned"]} />
-      <ScrollSection scroll maxHeight={null}>
-        {pins.data.map((course) => (
-          <CourseCard key={course.id} course={course} pinned={true} />
-        ))}
-      </ScrollSection>
+      {pins.data.length === 0 ? (
+        suggestedCourses.length > 0 ? (
+          <div className="sp-box" style={{ margin: "20px 0", padding: "20px 16px" }}>
+            <div className="sp-pinned-suggestions-head" style={{ marginBottom: 16 }}>
+              <span className="sp-pinned-suggestions-sub">
+                Suggested for {branch?.name ?? "your branch"}
+              </span>
+              <button
+                type="button"
+                className="sp-pinned-explore-btn"
+                onClick={() => nav.switchTab(1)}
+              >
+                <span>Explore all</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <polyline points="14 6 20 12 14 18" />
+                </svg>
+              </button>
+            </div>
+            <ScrollSection scroll maxHeight={null}>
+              {suggestedCourses.map((course) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  pinned={false}
+                />
+              ))}
+            </ScrollSection>
+          </div>
+        ) : (
+          <div className="sp-box sp-section-empty-clean sp-pinned-empty" style={{ margin: "20px auto", maxWidth: 540 }}>
+            <span className="sp-pinned-empty-title">No Pinned Courses</span>
+            <button
+              type="button"
+              className="sp-pinned-explore-btn"
+              onClick={() => nav.switchTab(1)}
+            >
+              <span>Explore courses</span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <polyline points="14 6 20 12 14 18" />
+              </svg>
+            </button>
+          </div>
+        )
+      ) : (
+        <ScrollSection scroll maxHeight={null}>
+          {pins.data.map((course) => (
+            <CourseCard key={course.id} course={course} pinned={true} />
+          ))}
+        </ScrollSection>
+      )}
       <div style={{ height: 24 }} />
     </div>
   );

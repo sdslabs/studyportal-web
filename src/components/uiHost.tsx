@@ -13,12 +13,14 @@ export interface SuccessSpec {
 
 export interface UIHostValue {
   openReportSheet(file: SPFile): void;
+  openPreview(file: SPFile): void;
   showSuccess(spec: SuccessSpec): void;
   showLogoutDialog(onConfirm: () => void): void;
 }
 
 export const UIHostContext = createContext<UIHostValue>({
   openReportSheet: () => {},
+  openPreview: () => {},
   showSuccess: () => {},
   showLogoutDialog: () => {},
 });

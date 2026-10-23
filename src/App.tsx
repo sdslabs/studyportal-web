@@ -37,6 +37,7 @@ import {
 } from "./components/uiHost";
 import { ReportSheet } from "./components/ReportSheet";
 import { SPDialog, SuccessDialog } from "./components/SPDialog";
+import { PdfPreviewModal } from "./components/PdfPreviewModal";
 
 function renderPage(page: SPPage) {
   switch (page.type) {
@@ -124,6 +125,9 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
   const [reportFile, setReportFile] = useState<
     import("./types").SPFile | null
   >(null);
+  const [previewFile, setPreviewFile] = useState<
+    import("./types").SPFile | null
+  >(null);
   const [success, setSuccess] = useState<SuccessSpec | null>(null);
   const [logoutConfirm, setLogoutConfirm] = useState<(() => void) | null>(
     null,
@@ -131,6 +135,7 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
 
   const host: UIHostValue = {
     openReportSheet: (file) => setReportFile(file),
+    openPreview: (file) => setPreviewFile(file),
     showSuccess: (spec) => setSuccess(spec),
     showLogoutDialog: (onConfirm) => setLogoutConfirm(() => onConfirm),
   };
@@ -138,6 +143,12 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
   return (
     <UIHostContext.Provider value={host}>
       {children}
+      {previewFile != null && (
+        <PdfPreviewModal
+          file={previewFile}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
       {reportFile != null && (
         <div className="sp-sheet-scrim" onClick={() => setReportFile(null)}>
           <ReportSheet file={reportFile} onClose={() => setReportFile(null)} />

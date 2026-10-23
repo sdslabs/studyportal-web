@@ -1,0 +1,192 @@
+import "fake-indexeddb/auto";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import React from "react";
+import { PdfPreviewModal } from "../components/PdfPreviewModal";
+import type { SPFile } from "../types";
+import { offlineStorage } from "../services/offlineStorage";
+import { remoteDataSource } from "../api/remoteDataSource";
+import { StoreProvider } from "../store/store";
+import { SnackbarProvider } from "../services/snackbar";
+
+vi.mock("../auth/AuthContext", () => ({
+  useAuth: () => ({
+    state: { kind: "authenticated", user: { id: "test-user", name: "User" } },
+  }),
+}));
+
+const mockFile: SPFile = {
+  id: "test-file-999",
+  name: "MIN_101 quiz papers",
+  courseCode: "MIN-101",
+  s3Url: "https://example.com/min101.pdf",
+  status: "approved",
+  description: "Previous year quiz question papers for MIN-101",
+  type: "pyq",
+  requestId: null,
+};
+
+const minimalPdf = new Uint8Array([
+  0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x31, 0x20, 0x30, 0x20, 0x6f, 0x62, 0x6a,
+  0x3c, 0x3c, 0x2f, 0x54, 0x79, 0x70, 0x65, 0x2f, 0x43, 0x61, 0x74, 0x61, 0x6c, 0x6f, 0x67, 0x2f,
+  0x50, 0x61, 0x67, 0x65, 0x73, 0x20, 0x32, 0x20, 0x30, 0x20, 0x52, 0x3e, 0x3e, 0x65, 0x6e, 0x64,
+  0x6f, 0x62, 0x6a, 0x0a, 0x32, 0x20, 0x30, 0x20, 0x6f, 0x62, 0x6a, 0x3c, 0x3c, 0x2f, 0x54, 0x79,
+  0x70, 0x65, 0x2f, 0x50, 0x61, 0x67, 0x65, 0x73, 0x2f, 0x43, 0x6f, 0x75, 0x6e, 0x74, 0x20, 0x31,
+  0x2f, 0x4b, 0x69, 0x64, 0x73, 0x5b, 0x33, 0x20, 0x30, 0x20, 0x52, 0x5d, 0x3e, 0x3e, 0x65, 0x6e,
+  0x64, 0x6f, 0x62, 0x6a, 0x0a, 0x33, 0x20, 0x30, 0x20, 0x6f, 0x62, 0x6a, 0x3c, 0x3c, 0x2f, 0x54,
+  0x79, 0x70, 0x65, 0x2f, 0x50, 0x61, 0x67, 0x65, 0x2f, 0x50, 0x61, 0x72, 0x65, 0x6e, 0x74, 0x20,
+  0x32, 0x20, 0x30, 0x20, 0x52, 0x2f, 0x4d, 0x65, 0x64, 0x69, 0x61, 0x42, 0x6f, 0x78, 0x5b, 0x30,
+  0x20, 0x30, 0x20, 0x33, 0x30, 0x30, 0x20, 0x33, 0x30, 0x30, 0x5d, 0x3e, 0x3e, 0x65, 0x6e, 0x64,
+  0x6f, 0x62, 0x6a, 0x0a, 0x78, 0x72, 0x65, 0x66, 0x0a, 0x30, 0x20, 0x34, 0x0a, 0x30, 0x30, 0x30,
+  0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x20, 0x36, 0x35, 0x35, 0x33, 0x35, 0x20, 0x66, 0x0a,
+  0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x20, 0x30, 0x30, 0x30, 0x30, 0x30,
+  0x20, 0x6e, 0x0a, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x35, 0x33, 0x20, 0x30, 0x30,
+  0x30, 0x30, 0x30, 0x20, 0x6e, 0x0a, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x32,
+  0x20, 0x30, 0x30, 0x30, 0x30, 0x30, 0x20, 0x6e, 0x0a, 0x74, 0x72, 0x61, 0x69, 0x6c, 0x65, 0x72,
+  0x3c, 0x3c, 0x2f, 0x53, 0x69, 0x7a, 0x65, 0x20, 0x34, 0x2f, 0x52, 0x6f, 0x6f, 0x74, 0x20, 0x31,
+  0x20, 0x30, 0x20, 0x52, 0x3e, 0x3e, 0x0a, 0x73, 0x74, 0x61, 0x72, 0x74, 0x78, 0x72, 0x65, 0x66,
+  0x0a, 0x31, 0x37, 0x38, 0x0a, 0x25, 0x25, 0x45, 0x4f, 0x46, 0x0a,
+]);
+
+describe("PdfPreviewModal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders header title and toolbar matching user design", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(null);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => minimalPdf.buffer,
+    }));
+
+    const onClose = vi.fn();
+
+    render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    // Title should be present matching screenshot
+    expect(screen.getByText(/MIN_101 quiz papers : Previous year quiz question papers for MIN-101/)).toBeInTheDocument();
+
+    // Toolbar buttons
+    expect(screen.getByLabelText("Save As")).toBeInTheDocument();
+    expect(screen.getByLabelText("Download PDF")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rotate")).toBeInTheDocument();
+    expect(screen.getByLabelText("Zoom in")).toBeInTheDocument();
+    expect(screen.getByLabelText("Zoom out")).toBeInTheDocument();
+
+    // Wait for document to load
+    await waitFor(() => {
+      expect(screen.getByText(/of 1/)).toBeInTheDocument();
+    });
+
+    // Close on button click
+    const closeBtn = screen.getByLabelText("Close Preview (Esc)");
+    fireEvent.click(closeBtn);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("closes when clicking outside the dialog on the backdrop", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
+    const onClose = vi.fn();
+
+    render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Offline")).toBeInTheDocument();
+    });
+
+    const backdrop = screen.getByRole("dialog");
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports zoom controls and fit-to-width resetting", async () => {
+    const dummyBytes = new Uint8Array([37, 80, 68, 70]);
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(dummyBytes);
+
+    const onClose = vi.fn();
+    render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Offline")).toBeInTheDocument();
+    });
+
+    // Default zoom is 100% (Fit to width)
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Zoom in
+    const zoomInBtn = screen.getByLabelText("Zoom in");
+    fireEvent.click(zoomInBtn);
+    expect(screen.getByText("115%")).toBeInTheDocument();
+
+    // Zoom out
+    const zoomOutBtn = screen.getByLabelText("Zoom out");
+    fireEvent.click(zoomOutBtn);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Zoom out further
+    fireEvent.click(zoomOutBtn);
+    expect(screen.getByText("85%")).toBeInTheDocument();
+
+    // Reset Zoom / Fit to Width
+    const fitToWidthBtn = screen.getByLabelText("Fit to width");
+    fireEvent.click(fitToWidthBtn);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Rotate document
+    const rotateBtn = screen.getByLabelText("Rotate");
+    fireEvent.click(rotateBtn);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  it("falls back to browser download when Save As fails at a restricted location", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+
+    // Mock showSaveFilePicker returning a handle whose createWritable throws
+    (window as any).showSaveFilePicker = vi.fn().mockResolvedValue({
+      createWritable: vi.fn().mockRejectedValue(new Error("Permission denied for this location")),
+    });
+
+    const onClose = vi.fn();
+    render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Offline")).toBeInTheDocument();
+    });
+
+    const saveAsBtn = screen.getByLabelText("Save As");
+    fireEvent.click(saveAsBtn);
+
+    // Should successfully save without throwing an error to the user
+    await waitFor(() => {
+      expect(screen.getAllByText(/Saved/).length).toBeGreaterThanOrEqual(1);
+    });
+  });
+});

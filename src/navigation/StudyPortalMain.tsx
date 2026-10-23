@@ -335,12 +335,19 @@ export function StudyPortalMain({
     );
   }
 
+  const currentStack = stacks[currentIndex];
+  const activePage: SPPage =
+    rootStack.length > 0
+      ? rootStack[rootStack.length - 1]
+      : currentStack[currentStack.length - 1];
+
   return withNav(
     <div className="sp-shell">
       <TopBar />
       <div className="sp-shell-row">
         <SPSideNav
           currentIndex={currentIndex}
+          activePage={activePage}
           onTap={onTap}
           breakpoint={breakpoint}
         />

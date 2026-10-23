@@ -85,6 +85,7 @@ export function CourseCard({
   branchColor,
   showSilentBadge = true,
   badgePlacement = "inline",
+  tag,
 }: {
   course: Course;
   /** Whether this course currently has a pin. */
@@ -95,6 +96,8 @@ export function CourseCard({
   showSilentBadge?: boolean;
   /** Visual placement option for component badge: "top-left" | "eyebrow" | "inline" */
   badgePlacement?: BadgePlacement;
+  /** Optional custom tag (e.g. "Sem 1") */
+  tag?: string;
 }) {
   const store = useStore();
   const snackbar = useSPSnackbar();
@@ -151,15 +154,21 @@ export function CourseCard({
     >
       <CardPattern />
 
-      {/* Option 1: Top-Left Floating Frosted Glass Pill */}
-      {hasBadge && badgePlacement === "top-left" && (
-        <span
-          className="sp-component-badge sp-badge--top-left"
-          title={compTooltip}
-          data-component={compCode}
-        >
-          {compCode}
+      {/* Tag or Top-Left Floating Frosted Glass Pill */}
+      {tag ? (
+        <span className="sp-component-badge sp-badge--top-left">
+          {tag}
         </span>
+      ) : (
+        hasBadge && badgePlacement === "top-left" && (
+          <span
+            className="sp-component-badge sp-badge--top-left"
+            title={compTooltip}
+            data-component={compCode}
+          >
+            {compCode}
+          </span>
+        )
       )}
 
       <button

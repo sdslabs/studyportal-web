@@ -456,7 +456,7 @@ function UploadPageInner() {
   if (uploading)
     return (
       <div className="sp-page">
-        <PageHead title="Upload" onBack={nav.pop} />
+        <PageHead title="Upload" onBack={nav.pop} hideBackOnWeb />
         <Loader />
         <button type="button" className="sp-text-btn" onClick={() => uploadAbort.current?.abort()}>Cancel upload</button>
       </div>
@@ -464,7 +464,7 @@ function UploadPageInner() {
 
   return (
     <div className="sp-page">
-      <PageHead title="Upload" onBack={nav.pop} />
+      <PageHead title="Upload" onBack={nav.pop} hideBackOnWeb />
         <ConnectivityAwareFailureView
           inline={false}
           onRetry={() => void requests.reload()}
@@ -760,14 +760,14 @@ function RequestPageInner() {
   if (submitting)
     return (
       <div className="sp-page">
-        <PageHead title="Request" onBack={nav.pop} />
+        <PageHead title="Request" onBack={nav.pop} hideBackOnWeb />
         <Loader />
       </div>
     );
 
   return (
     <div className="sp-page">
-      <PageHead title="Request" onBack={nav.pop} />
+      <PageHead title="Request" onBack={nav.pop} hideBackOnWeb />
         <ConnectivityAwareFailureView
           onRetry={() => void branches.reload()}
           onlineErrorBuilder={() => (
@@ -909,7 +909,7 @@ export function ActivityPage() {
   if (ast.status === "initial" || ast.status === "loading") {
     return (
       <div className="sp-page">
-        <PageHead title="Activity" onBack={nav.pop} />
+        <PageHead title="Activity" onBack={nav.pop} hideBackOnWeb />
         <Loader />
       </div>
     );
@@ -918,7 +918,7 @@ export function ActivityPage() {
   if (ast.status === "failure")
     return (
       <div className="sp-page">
-        <PageHead title="Activity" onBack={nav.pop} />
+        <PageHead title="Activity" onBack={nav.pop} hideBackOnWeb />
         <ConnectivityAwareFailureView
           onRetry={() => void activities.reload()}
           onlineErrorBuilder={() => (
@@ -946,7 +946,7 @@ export function ActivityPage() {
 
   return (
     <div className="sp-page">
-      <PageHead title="Activity" onBack={nav.pop} />
+      <PageHead title="Activity" onBack={nav.pop} hideBackOnWeb />
         <div className="sp-activity-controls">
           <div
             className="sp-segmented sp-activity-scope-segmented"

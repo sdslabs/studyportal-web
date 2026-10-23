@@ -1,0 +1,919 @@
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import type { SPFile } from "../types";
+import { offlineStorage } from "../services/offlineStorage";
+import { fileHistory } from "../services/fileHistory";
+import { authDataSource } from "../auth/authDataSource";
+import { remoteDataSource } from "../api/remoteDataSource";
+import { useStore } from "../store/store";
+import { useSPSnackbar } from "../services/snackbar";
+import { ErrorOutlineIcon } from "./icons";
+
+function triggerDownload(blob: Blob, fileName: string) {
+  try {
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = fileName;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {}
+    }, 1000);
+  } catch (e) {
+    console.warn("triggerDownload execution note:", e);
+  }
+}
+
+// Configure worker safely
+if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
+      import.meta.url
+    ).toString();
+  } catch {
+    // If worker URL resolution fails, pdfjs falls back to main-thread processing
+  }
+}
+
+interface PdfPreviewModalProps {
+  file: SPFile;
+  onClose: () => void;
+}
+
+/**
+ * Individual page view component.
+ * Lazily renders onto an HTML5 canvas as the user scrolls it into view.
+ * Computes dynamic fit-to-width scaling so high-DPI scans, vector PDFs,
+ * and textbooks cleanly fit within the preview viewport without clipping.
+ */
+function PdfPageView({
+  pdfDoc,
+  pageNumber,
+  scale,
+  rotation,
+  defaultDimensions,
+  viewportRef,
+  containerWidth,
+}: {
+  pdfDoc: pdfjsLib.PDFDocumentProxy;
+  pageNumber: number;
+  scale: number;
+  rotation: number;
+  defaultDimensions: { width: number; height: number } | null;
+  viewportRef: React.RefObject<HTMLDivElement | null>;
+  containerWidth: number;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const renderTaskRef = useRef<any>(null);
+
+  const [inView, setInView] = useState(pageNumber <= 2);
+  const [isRendered, setIsRendered] = useState(false);
+  const [pageNaturalDims, setPageNaturalDims] = useState<{ width: number; height: number } | null>(null);
+
+  // IntersectionObserver to render pages as they approach the viewport
+  useEffect(() => {
+    if (!containerRef.current || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setInView(true);
+          }
+        }
+      },
+      {
+        root: viewportRef.current,
+        rootMargin: "600px 0px 600px 0px", // Pre-render 600px ahead of scroll
+        threshold: 0,
+      }
+    );
+
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [pageNumber, viewportRef]);
+
+  // Dimensions & dynamic fit-to-width calculation
+  const isSideways = rotation === 90 || rotation === 270;
+  const unscaledW = pageNaturalDims
+    ? pageNaturalDims.width
+    : (isSideways ? (defaultDimensions?.height || 842) : (defaultDimensions?.width || 595));
+  const unscaledH = pageNaturalDims
+    ? pageNaturalDims.height
+    : (isSideways ? (defaultDimensions?.width || 595) : (defaultDimensions?.height || 842));
+
+  // Available width inside modal (minus 48px margin for clean breathing room)
+  const availableWidth = Math.max(280, (containerWidth || 860) - 48);
+  // Target width for 100% fit-to-width: caps at availableWidth, with a standard reading max of 920px
+  const targetFitWidth = Math.min(availableWidth, 920);
+  const baseFitScale = targetFitWidth / (unscaledW || 595);
+  const effectiveScale = baseFitScale * scale;
+
+  const widthPx = Math.floor(unscaledW * effectiveScale);
+  const heightPx = Math.floor(unscaledH * effectiveScale);
+
+  // Render page when inView, scale, rotation, or containerWidth changes
+  useEffect(() => {
+    if (!inView || !pdfDoc || !canvasRef.current) return;
+    let active = true;
+
+    if (renderTaskRef.current) {
+      try {
+        renderTaskRef.current.cancel();
+      } catch {}
+      renderTaskRef.current = null;
+    }
+
+    async function renderPage() {
+      try {
+        const page = await pdfDoc.getPage(pageNumber);
+        if (!active || !canvasRef.current) return;
+
+        // Obtain natural unscaled viewport taking current rotation into account
+        const unscaledVp = page.getViewport({ scale: 1.0, rotation });
+        setPageNaturalDims((prev) => {
+          if (prev && prev.width === unscaledVp.width && prev.height === unscaledVp.height) {
+            return prev;
+          }
+          return { width: unscaledVp.width, height: unscaledVp.height };
+        });
+
+        // Compute exact fit-to-width scale for this page
+        const pageAvailableWidth = Math.max(280, (containerWidth || 860) - 48);
+        const pageTargetFitWidth = Math.min(pageAvailableWidth, 920);
+        const pageFitScale = pageTargetFitWidth / (unscaledVp.width || 595);
+        const pageEffectiveScale = pageFitScale * scale;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const viewport = page.getViewport({ scale: pageEffectiveScale, rotation });
+
+        const canvas = canvasRef.current;
+        const context = canvas.getContext("2d");
+        if (!context) return;
+
+        const renderedW = Math.floor(viewport.width);
+        const renderedH = Math.floor(viewport.height);
+
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${renderedW}px`;
+        canvas.style.height = `${renderedH}px`;
+
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const task = page.render({
+          canvas,
+          canvasContext: context,
+          viewport,
+        });
+        renderTaskRef.current = task;
+        await task.promise;
+        if (active) {
+          setIsRendered(true);
+        }
+      } catch (err: any) {
+        if (err?.name !== "RenderingCancelledException") {
+          console.error(`Page ${pageNumber} render error:`, err);
+        }
+      }
+    }
+
+    void renderPage();
+
+    return () => {
+      active = false;
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch {}
+        renderTaskRef.current = null;
+      }
+    };
+  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth]);
+
+  return (
+    <div
+      ref={containerRef}
+      id={`pdf-page-${pageNumber}`}
+      className={`sp-pdf-page-wrapper ${isRendered ? "rendered" : "loading"}`}
+      style={{
+        width: widthPx,
+        minHeight: heightPx,
+      }}
+      data-page-number={pageNumber}
+    >
+      <div className="sp-pdf-page-badge">Page {pageNumber}</div>
+      {!isRendered && (
+        <div className="sp-pdf-page-skeleton">
+          <div className="sp-pdf-page-skeleton-spinner" />
+          <span>Loading page {pageNumber}...</span>
+        </div>
+      )}
+      <canvas
+        ref={canvasRef}
+        className={`sp-pdf-canvas ${isRendered ? "visible" : "hidden"}`}
+      />
+    </div>
+  );
+}
+
+export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
+  const store = useStore();
+  const snackbar = useSPSnackbar();
+
+  const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [numPages, setNumPages] = useState(0);
+  const [scale, setScale] = useState(1.0);
+  const [rotation, setRotation] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMsg, setLoadingMsg] = useState("Loading document...");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isOfflineCached, setIsOfflineCached] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [defaultPageDimensions, setDefaultPageDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const [containerWidth, setContainerWidth] = useState<number>(() => {
+    if (typeof window !== "undefined") {
+      return Math.min(1080, Math.max(320, Math.floor(window.innerWidth * 0.92)));
+    }
+    return 860;
+  });
+
+  const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [isSavingAs, setIsSavingAs] = useState(false);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    setInModalToast({ message, type });
+    toastTimeoutRef.current = setTimeout(() => {
+      setInModalToast(null);
+    }, 3500);
+  }, []);
+
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const cachedBytesRef = useRef<Uint8Array | null>(null);
+
+  // Dynamically track viewport container width to guarantee Fit to Width
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      if (el.clientWidth > 0) {
+        setContainerWidth(el.clientWidth);
+      }
+    };
+
+    updateWidth();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = entry.contentRect.width;
+          if (w > 0) {
+            setContainerWidth(Math.floor(w));
+          }
+        }
+      });
+      ro.observe(el);
+    }
+
+    window.addEventListener("resize", updateWidth);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", updateWidth);
+    };
+  }, []);
+
+  // Progressive streaming load
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    async function loadPdf() {
+      setLoading(true);
+      setErrorMsg(null);
+      setLoadingMsg("Checking offline cache...");
+
+      try {
+        // 1. Check if file is already cached in IndexedDB
+        const cached = await offlineStorage.get(file.id);
+        if (cached && active) {
+          setIsOfflineCached(true);
+          cachedBytesRef.current = cached;
+          setLoadingMsg("Loading from offline storage...");
+          const doc = await pdfjsLib.getDocument({
+            data: cached.slice(),
+          }).promise;
+
+          if (!active) return;
+          try {
+            const firstPage = await doc.getPage(1);
+            const vp = firstPage.getViewport({ scale: 1, rotation: 0 });
+            setDefaultPageDimensions({ width: vp.width, height: vp.height });
+          } catch {
+            setDefaultPageDimensions({ width: 595, height: 842 });
+          }
+
+          setPdfDoc(doc);
+          setNumPages(doc.numPages);
+          setCurrentPage(1);
+          setLoading(false);
+          return;
+        }
+
+        // 2. Fetch signed URL from backend
+        if (!active) return;
+        setLoadingMsg("Requesting document from storage...");
+        const signedUrl = await remoteDataSource.fetchFile(file.id, controller.signal);
+        if (!signedUrl || signedUrl.trim() === "") {
+          throw new Error("Unable to obtain download URL for this file.");
+        }
+
+        if (!active) return;
+
+        let doc: pdfjsLib.PDFDocumentProxy | null = null;
+
+        // 3. Progressive URL loading: stream pages immediately without waiting for full book download
+        try {
+          setLoadingMsg("Streaming document...");
+          const loadingTask = pdfjsLib.getDocument({
+            url: signedUrl,
+            withCredentials: false,
+          });
+
+          loadingTask.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
+            if (total > 0 && active) {
+              const pct = Math.round((loaded / total) * 100);
+              setLoadingMsg(`Streaming document... (${pct}%)`);
+            }
+          };
+
+          doc = await loadingTask.promise;
+          if (!active) return;
+        } catch (urlErr) {
+          // Fallback to direct buffer fetch if URL load cannot be parsed directly (e.g. mock test env)
+          if (!active) return;
+          setLoadingMsg("Downloading file stream...");
+          const res = await fetch(signedUrl, { signal: controller.signal });
+          if (!res.ok) {
+            throw new Error(`Failed to load PDF (${res.status} ${res.statusText})`);
+          }
+
+          const buffer = await res.arrayBuffer();
+          if (!active) return;
+
+          const uint8 = new Uint8Array(buffer);
+          cachedBytesRef.current = uint8;
+
+          setLoadingMsg("Rendering PDF...");
+          doc = await pdfjsLib.getDocument({
+            data: uint8,
+          }).promise;
+          if (!active) return;
+        }
+
+        // Fetch page 1 dimensions for placeholders
+        try {
+          const firstPage = await doc.getPage(1);
+          const vp = firstPage.getViewport({ scale: 1, rotation: 0 });
+          setDefaultPageDimensions({ width: vp.width, height: vp.height });
+        } catch {
+          setDefaultPageDimensions({ width: 595, height: 842 });
+        }
+
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+        setCurrentPage(1);
+        setLoading(false);
+
+        // In the background, asynchronously cache the complete bytes into offlineStorage
+        doc.getData().then(async (bytes) => {
+          cachedBytesRef.current = bytes;
+          await offlineStorage.save(file.id, bytes, {
+            name: file.name,
+            courseCode: file.courseCode,
+          });
+          if (active) setIsOfflineCached(true);
+        }).catch(() => {
+          // background cache is non-blocking
+        });
+
+      } catch (err: unknown) {
+        if (!active || controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        setLoading(false);
+        setErrorMsg(msg);
+      }
+    }
+
+    void loadPdf();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [file.id]);
+
+  // Smooth scroll to target page
+  const scrollToPage = useCallback((pageNum: number) => {
+    const clamped = Math.max(1, Math.min(numPages || 1, pageNum));
+    setCurrentPage(clamped);
+    const targetEl = document.getElementById(`pdf-page-${clamped}`);
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [numPages]);
+
+  // Viewport scroll listener: tracks current visible page in toolbar
+  const handleViewportScroll = useCallback(() => {
+    if (!viewportRef.current || numPages <= 1) return;
+    const viewport = viewportRef.current;
+    const scrollTop = viewport.scrollTop;
+    const pageWrappers = viewport.querySelectorAll<HTMLElement>(".sp-pdf-page-wrapper");
+
+    let current = 1;
+    const targetOffset = scrollTop + viewport.clientHeight * 0.35;
+    for (let i = 0; i < pageWrappers.length; i++) {
+      const wrapper = pageWrappers[i];
+      if (wrapper.offsetTop <= targetOffset) {
+        current = i + 1;
+      } else {
+        break;
+      }
+    }
+    if (current !== currentPage) {
+      setCurrentPage(current);
+    }
+  }, [numPages, currentPage]);
+
+  // Keyboard navigation & shortcuts
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        scrollToPage(currentPage - 1);
+      } else if (e.key === "ArrowRight" || e.key === "PageDown") {
+        e.preventDefault();
+        scrollToPage(currentPage + 1);
+      } else if (e.key === "+" || (e.ctrlKey && e.key === "=")) {
+        e.preventDefault();
+        setScale((s) => Math.min(3.0, Number((s + 0.15).toFixed(2))));
+      } else if (e.key === "-" || (e.ctrlKey && e.key === "-")) {
+        e.preventDefault();
+        setScale((s) => Math.max(0.4, Number((s - 0.15).toFixed(2))));
+      } else if (e.ctrlKey && e.key === "0") {
+        e.preventDefault();
+        setScale(1.0);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, currentPage, scrollToPage]);
+
+  // 1-Click Tracked download: saves to IndexedDB cache, tracks history, and triggers download
+  const handleDownload = useCallback(async () => {
+    if (downloadProgress != null) return;
+    const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
+
+    try {
+      setDownloadProgress(20);
+
+      let bytes = cachedBytesRef.current;
+      if ((!bytes || bytes.byteLength === 0) && pdfDoc) {
+        try {
+          bytes = await pdfDoc.getData();
+          cachedBytesRef.current = bytes;
+        } catch {}
+      }
+      if (!bytes || bytes.byteLength === 0) {
+        setDownloadProgress(40);
+        const signedUrl = await remoteDataSource.fetchFile(file.id);
+        const res = await fetch(signedUrl);
+        const buffer = await res.arrayBuffer();
+        bytes = new Uint8Array(buffer);
+        cachedBytesRef.current = bytes;
+      }
+
+      setDownloadProgress(80);
+      const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" });
+      triggerDownload(blob, fileName);
+
+      setDownloadProgress(90);
+      await offlineStorage.save(file.id, bytes, {
+        name: file.name,
+        courseCode: file.courseCode,
+      });
+
+      const result = await store.downloadWithProgress(file, () => {});
+      if (result.ok) {
+        await store.setRecent(file);
+        void store.getDownloads();
+        setIsOfflineCached(true);
+        showToast(`Downloaded ${file.name} successfully!`, "success");
+      } else {
+        showToast(`Download failed: ${result.message || "Please check connection"}`, "error");
+      }
+    } catch (e) {
+      showToast("Download failed. Please try again.", "error");
+    } finally {
+      setDownloadProgress(null);
+    }
+  }, [file, store, showToast, downloadProgress, pdfDoc]);
+
+  // Save As handler: prompts user with native file picker to choose folder/name
+  const handleSaveAs = useCallback(async () => {
+    if (downloadProgress != null) return;
+    const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
+
+    let fileHandle: any = null;
+
+    if (typeof window !== "undefined" && "showSaveFilePicker" in window) {
+      try {
+        fileHandle = await (window as any).showSaveFilePicker({
+          suggestedName: fileName,
+          types: [
+            {
+              description: "PDF Document",
+              accept: { "application/pdf": [".pdf"] },
+            },
+          ],
+        });
+      } catch (pickerErr: any) {
+        if (pickerErr?.name === "AbortError") {
+          return;
+        }
+        fileHandle = null;
+      }
+    }
+
+    setIsSavingAs(true);
+
+    try {
+      setDownloadProgress(25);
+      let bytes = cachedBytesRef.current;
+      if ((!bytes || bytes.byteLength === 0) && pdfDoc) {
+        try {
+          bytes = await pdfDoc.getData();
+          cachedBytesRef.current = bytes;
+        } catch {}
+      }
+      if (!bytes || bytes.byteLength === 0) {
+        const signedUrl = await remoteDataSource.fetchFile(file.id);
+        const res = await fetch(signedUrl);
+        const buffer = await res.arrayBuffer();
+        bytes = new Uint8Array(buffer);
+        cachedBytesRef.current = bytes;
+      }
+      setDownloadProgress(75);
+
+      let savedDirectly = false;
+      if (fileHandle) {
+        try {
+          const writable = await fileHandle.createWritable();
+          await writable.write(new Blob([bytes as unknown as BlobPart], { type: "application/pdf" }));
+          await writable.close();
+          savedDirectly = true;
+        } catch (writeErr: any) {
+          console.warn("Direct file system write failed or restricted at target location, falling back to download:", writeErr);
+          savedDirectly = false;
+        }
+      }
+
+      // If no file handle selected or direct write failed, fall back to browser download
+      if (!savedDirectly) {
+        const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" });
+        triggerDownload(blob, fileName);
+      }
+
+      setDownloadProgress(95);
+      try {
+        await offlineStorage.save(file.id, bytes, {
+          name: file.name,
+          courseCode: file.courseCode,
+        });
+        setIsOfflineCached(true);
+      } catch (storageErr) {
+        console.warn("Offline storage cache failed:", storageErr);
+      }
+
+      try {
+        const user = await authDataSource.getCurrentUser().catch(() => null);
+        if (user?.id) {
+          await fileHistory.add(user.id, "downloads", file);
+          void store.getDownloads();
+        }
+      } catch {
+        // history recording is best-effort
+      }
+
+      showToast(`Saved "${file.name}" successfully!`, "success");
+    } catch (e) {
+      console.warn("Save As failed:", e);
+      showToast("Unable to save file. Please try again.", "error");
+    } finally {
+      setIsSavingAs(false);
+      setDownloadProgress(null);
+    }
+  }, [file, store, showToast, downloadProgress, pdfDoc]);
+
+  const handlePrint = useCallback(() => {
+    window.print();
+  }, []);
+
+  const subtitle = file.description || file.courseCode || "";
+  const headerTitle = subtitle ? `${file.name} : ${subtitle}` : file.name;
+
+  return (
+    <div
+      className="sp-pdf-preview-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Preview of ${file.name}`}
+    >
+      <div className="sp-pdf-preview-dialog" onClick={(e) => e.stopPropagation()}>
+        {/* 1. Header Bar matching StudyPortal brand & user screenshot */}
+        <header className="sp-pdf-preview-header">
+          <div className="sp-pdf-header-title" title={headerTitle}>
+            {headerTitle}
+          </div>
+          <button
+            className="sp-pdf-close-btn"
+            onClick={onClose}
+            aria-label="Close Preview (Esc)"
+            title="Close (Esc)"
+          >
+            <img
+              src="/svgs/close_button.svg"
+              alt=""
+              width={22}
+              height={22}
+              className="sp-pdf-close-icon"
+            />
+          </button>
+        </header>
+
+        {/* 2. Secondary Toolbar matching user screenshot */}
+        <nav className="sp-pdf-toolbar" aria-label="PDF Controls">
+          <div className="sp-pdf-toolbar-group">
+            {/* Page indicator & navigation */}
+            <button
+              className="sp-pdf-tool-btn"
+              disabled={currentPage <= 1}
+              onClick={() => scrollToPage(currentPage - 1)}
+              title="Previous page (Left Arrow)"
+              aria-label="Previous page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+              </svg>
+            </button>
+
+            <div className="sp-pdf-page-box">
+              <input
+                type="number"
+                min={1}
+                max={numPages || 1}
+                value={currentPage}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (!isNaN(val) && val >= 1 && val <= numPages) {
+                    scrollToPage(val);
+                  }
+                }}
+                className="sp-pdf-page-input"
+                aria-label="Current page number"
+              />
+              <span className="sp-pdf-page-total">of {numPages || 1}</span>
+            </div>
+
+            <button
+              className="sp-pdf-tool-btn"
+              disabled={currentPage >= numPages}
+              onClick={() => scrollToPage(currentPage + 1)}
+              title="Next page (Right Arrow)"
+              aria-label="Next page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+              </svg>
+            </button>
+
+            <span className="sp-pdf-tool-divider" />
+
+            {/* Rotate clockwise */}
+            <button
+              className="sp-pdf-tool-btn"
+              onClick={() => setRotation((r) => (r + 90) % 360)}
+              title="Rotate 90 degrees"
+              aria-label="Rotate"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.85.99 6.57 2.57L21 8" />
+                <polyline points="21 3 21 8 16 8" />
+              </svg>
+            </button>
+
+            {/* Zoom controls */}
+            <button
+              className="sp-pdf-tool-btn"
+              onClick={() => setScale((s) => Math.max(0.4, Number((s - 0.15).toFixed(2))))}
+              title="Zoom out (-)"
+              aria-label="Zoom out"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+
+            <span className="sp-pdf-zoom-text" title="Current Zoom">{Math.round(scale * 100)}%</span>
+
+            <button
+              className="sp-pdf-tool-btn"
+              onClick={() => setScale((s) => Math.min(3.0, Number((s + 0.15).toFixed(2))))}
+              title="Zoom in (+)"
+              aria-label="Zoom in"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+
+            <button
+              className="sp-pdf-tool-btn"
+              onClick={() => setScale(1.0)}
+              title="Fit to Width (100%)"
+              aria-label="Fit to width"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Right side actions: Status Badge + Save As + Download + Print */}
+          <div className="sp-pdf-toolbar-group">
+            {isOfflineCached ? (
+              <span className="sp-pdf-badge-offline" title="Cached in browser storage for offline access">
+                Offline
+              </span>
+            ) : (
+              <span className="sp-pdf-badge-streaming" title="Streaming from secure storage">
+                Online
+              </span>
+            )}
+
+            {/* Save As Button */}
+            <button
+              className="sp-pdf-action-btn sp-pdf-save-as-btn"
+              onClick={() => void handleSaveAs()}
+              disabled={downloadProgress != null || isSavingAs}
+              title="Save As: Choose a folder on your computer to save this file"
+              aria-label="Save As"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              <span>{isSavingAs ? "Saving..." : "Save As..."}</span>
+            </button>
+
+            {/* Download Button */}
+            <button
+              className={`sp-pdf-action-btn sp-pdf-download-btn ${downloadProgress != null ? "downloading" : ""}`}
+              onClick={() => void handleDownload()}
+              disabled={downloadProgress != null}
+              title="Download file to computer & track in history"
+              aria-label="Download PDF"
+            >
+              <img
+                src="/svgs/download_icon.svg"
+                alt=""
+                width={13}
+                height={13}
+                className="sp-pdf-download-icon"
+              />
+              <span>
+                {downloadProgress != null
+                  ? `${downloadProgress}%`
+                  : "Download"}
+              </span>
+            </button>
+
+            {/* Print Button */}
+            <button
+              className="sp-pdf-tool-btn"
+              onClick={handlePrint}
+              title="Print Document"
+              aria-label="Print Document"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+            </button>
+          </div>
+        </nav>
+
+        {/* 3. Document Workspace with continuous document flow */}
+        <main
+          ref={viewportRef}
+          className="sp-pdf-canvas-viewport"
+          onScroll={handleViewportScroll}
+        >
+          {loading && (
+            <div className="sp-pdf-state-card">
+              <div className="sp-pdf-spinner" />
+              <p className="sp-pdf-state-text">{loadingMsg}</p>
+            </div>
+          )}
+
+          {errorMsg && !loading && (
+            <div className="sp-pdf-state-card error">
+              <div style={{ color: "var(--sp-red)" }}>
+                <ErrorOutlineIcon size={40} />
+              </div>
+              <h3 className="sp-pdf-error-title">Unable to preview document</h3>
+              <p className="sp-pdf-state-text">{errorMsg}</p>
+              <div className="sp-pdf-error-actions">
+                <button
+                  className="sp-btn-primary"
+                  onClick={() => void handleDownload()}
+                >
+                  Try Direct Download
+                </button>
+                <button className="sp-outlined-btn" onClick={onClose}>
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!loading && !errorMsg && pdfDoc && (
+            <div className="sp-pdf-document-flow">
+              {Array.from({ length: numPages || 1 }, (_, i) => i + 1).map((pageNum) => (
+                <PdfPageView
+                  key={pageNum}
+                  pdfDoc={pdfDoc}
+                  pageNumber={pageNum}
+                  scale={scale}
+                  rotation={rotation}
+                  defaultDimensions={defaultPageDimensions}
+                  viewportRef={viewportRef}
+                  containerWidth={containerWidth}
+                />
+              ))}
+            </div>
+          )}
+        </main>
+
+        {inModalToast && (
+          <div
+            className={`sp-pdf-inmodal-toast ${inModalToast.type}`}
+            role="status"
+            aria-live="polite"
+          >
+            {inModalToast.type === "success" ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38c84b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            )}
+            <span>{inModalToast.message}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
