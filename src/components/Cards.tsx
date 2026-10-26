@@ -36,7 +36,7 @@ export function BranchCard({
   const color = SP_CARD_COLORS[colorIndex % SP_CARD_COLORS.length];
   return (
     <div
-      className="sp-course-card"
+      className="sp-course-card sp-branch-card"
       style={{ background: color }}
       onClick={() =>
         nav.push({

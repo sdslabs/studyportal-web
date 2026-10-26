@@ -16,11 +16,14 @@ export interface SPNavState {
 }
 
 function visiblePage(state: SPNavState): SPPage {
-  const stack =
-    state.rootStack.length > 0
-      ? state.rootStack
-      : state.stacks[state.currentIndex];
-  return stack[stack.length - 1];
+  if (state.rootStack && state.rootStack.length > 0) {
+    return state.rootStack[state.rootStack.length - 1];
+  }
+  const stack = state.stacks && state.stacks[state.currentIndex];
+  if (stack && stack.length > 0) {
+    return stack[stack.length - 1];
+  }
+  return { type: "home" };
 }
 
 export function pageToPath(page: SPPage): string {
@@ -29,6 +32,12 @@ export function pageToPath(page: SPPage): string {
       return "/";
     case "explore":
       return "/explore";
+    case "projects":
+      return "/projects";
+    case "projectDetail":
+      return `/projects/${encodeURIComponent(page.projectId)}`;
+    case "sharedProject":
+      return `/s/${encodeURIComponent(page.token)}`;
     case "profile":
       return "/profile";
     case "seeAllPinned":
@@ -70,6 +79,7 @@ function stateWith(
   const stacks: SPPage[][] = [
     [{ type: "home" }],
     [{ type: "explore" }],
+    [{ type: "projects" }],
     [{ type: "profile" }],
   ];
   stacks[currentIndex] = stack;
@@ -94,8 +104,10 @@ export function parsePath(url: string): SPNavState {
       return stateWith(0, [{ type: "home" }]);
     case "/explore":
       return stateWith(1, [{ type: "explore" }]);
+    case "/projects":
+      return stateWith(2, [{ type: "projects" }]);
     case "/profile":
-      return stateWith(2, [{ type: "profile" }]);
+      return stateWith(3, [{ type: "profile" }]);
     case "/pinned":
       return stateWith(0, [{ type: "home" }, { type: "seeAllPinned" }]);
     case "/recent":
@@ -113,6 +125,15 @@ export function parsePath(url: string): SPNavState {
   }
 
   const segments = normalized.split("/").filter(Boolean);
+  if (segments[0] === "projects" && segments[1] != null) {
+    return stateWith(2, [
+      { type: "projects" },
+      { type: "projectDetail", projectId: safeDecode(segments[1]) },
+    ]);
+  }
+  if (segments[0] === "s" && segments[1] != null) {
+    return stateWith(0, [{ type: "home" }], [{ type: "sharedProject", token: safeDecode(segments[1]) }]);
+  }
   if (segments[0] === "branch" && segments[1] != null) {
     // branchId is now a UUID string — accept any non-empty segment.
     const branchId = segments[1];
@@ -145,7 +166,21 @@ export function isNavState(value: unknown): value is SPNavState {
   const v = value as Partial<SPNavState>;
   return (
     typeof v.currentIndex === "number" &&
+    v.currentIndex >= 0 &&
+    v.currentIndex < 4 &&
     Array.isArray(v.stacks) &&
+    v.stacks.length === 4 &&
+    v.stacks.every(
+      (s) =>
+        Array.isArray(s) &&
+        s.length > 0 &&
+        typeof s[0] === "object" &&
+        s[0] != null,
+    ) &&
+    v.stacks[0][0].type === "home" &&
+    v.stacks[1][0].type === "explore" &&
+    v.stacks[2][0].type === "projects" &&
+    v.stacks[3][0].type === "profile" &&
     Array.isArray(v.rootStack)
   );
 }

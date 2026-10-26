@@ -54,6 +54,8 @@ export interface SPFile {
   description: string;
   type: FileType;
   year?: number | null;
+  likesCount?: number;
+  likedByMe?: boolean;
   courseId?: string;
   userId?: string | null;
   requestId: string | null;
@@ -73,6 +75,8 @@ export interface FileResponseDTO {
   file_description: string;
   file_type: string;
   year?: number | null;
+  likes_count?: number;
+  liked_by_me?: boolean;
   course_id?: string;
   user_id?: string | null;
   request_id: string | null;
@@ -89,6 +93,8 @@ export function fileFromJson(dto: FileResponseDTO): SPFile {
     description: dto.file_description,
     type: fileTypeFromString(dto.file_type),
     year: dto.year ?? null,
+    likesCount: dto.likes_count ?? 0,
+    likedByMe: dto.liked_by_me ?? false,
     courseId: dto.course_id,
     userId: dto.user_id,
     path: dto.path,
@@ -106,6 +112,8 @@ export function fileToJson(file: SPFile): FileResponseDTO {
     file_description: file.description,
     file_type: file.type,
     year: file.year,
+    likes_count: file.likesCount,
+    liked_by_me: file.likedByMe,
     course_id: file.courseId,
     user_id: file.userId,
     path: file.path,
@@ -114,6 +122,24 @@ export function fileToJson(file: SPFile): FileResponseDTO {
 }
 
 export type ActivityKind = "upload" | "request" | "report";
+
+export interface SPProject {
+  id: string;
+  name: string;
+  description?: string | null;
+  isPublic: boolean;
+  shareToken?: string | null;
+  fileCount?: number;
+  files?: SPFile[];
+  insertedAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProjectMembership {
+  id: string;
+  name: string;
+  inProject: boolean;
+}
 
 export interface SPActivity {
   id: string;

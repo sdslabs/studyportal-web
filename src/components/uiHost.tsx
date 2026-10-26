@@ -14,6 +14,7 @@ export interface SuccessSpec {
 export interface UIHostValue {
   openReportSheet(file: SPFile): void;
   openPreview(file: SPFile): void;
+  openSaveToProject(file: SPFile): void;
   showSuccess(spec: SuccessSpec): void;
   showLogoutDialog(onConfirm: () => void): void;
 }
@@ -21,6 +22,7 @@ export interface UIHostValue {
 export const UIHostContext = createContext<UIHostValue>({
   openReportSheet: () => {},
   openPreview: () => {},
+  openSaveToProject: () => {},
   showSuccess: () => {},
   showLogoutDialog: () => {},
 });

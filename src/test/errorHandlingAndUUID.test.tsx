@@ -90,6 +90,7 @@ describe("ReportSheet UI error handling", () => {
     const mockUIHost = {
       openReportSheet: vi.fn(),
       openPreview: vi.fn(),
+      openSaveToProject: vi.fn(),
       showSuccess: vi.fn(),
       showLogoutDialog: vi.fn(),
     };
@@ -130,6 +131,7 @@ describe("ReportSheet UI error handling", () => {
     const mockUIHost = {
       openReportSheet: vi.fn(),
       openPreview: vi.fn(),
+      openSaveToProject: vi.fn(),
       showSuccess: vi.fn(),
       showLogoutDialog: vi.fn(),
     };
@@ -156,3 +158,47 @@ describe("ReportSheet UI error handling", () => {
     });
   });
 });
+
+describe("remoteDataSource project error parsing", () => {
+  it("parses 422 changeset errors object into ServerException with structured errors", async () => {
+    vi.spyOn(httpClient, "post").mockResolvedValueOnce({
+      status: 422,
+      bodyText: JSON.stringify({
+        errors: {
+          name: ["can't be blank"],
+        },
+      }),
+    });
+
+    try {
+      await remoteDataSource.createProject("");
+      expect.unreachable("Should have thrown ServerException");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ServerException);
+      const serverErr = e as ServerException;
+      expect(serverErr.status).toBe(422);
+      expect(serverErr.errors).toEqual({ name: ["can't be blank"] });
+      expect(serverErr.message).toContain("name: can't be blank");
+    }
+  });
+
+  it("parses 422 project_full error into ServerException with message and status 422", async () => {
+    vi.spyOn(httpClient, "post").mockResolvedValueOnce({
+      status: 422,
+      bodyText: JSON.stringify({
+        error: "Project is full (max 200 files)",
+      }),
+    });
+
+    try {
+      await remoteDataSource.addFileToProject("proj-1", "file-1");
+      expect.unreachable("Should have thrown ServerException");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ServerException);
+      const serverErr = e as ServerException;
+      expect(serverErr.status).toBe(422);
+      expect(serverErr.message).toBe("Project is full (max 200 files)");
+    }
+  });
+});
+

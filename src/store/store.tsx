@@ -23,7 +23,9 @@ import type {
   Course,
   SPFile,
   User,
+  SPProject,
 } from "../types";
+import { ServerException } from "../api/client";
 import { useSPSnackbar } from "../services/snackbar";
 
 export type Loadable<T> =
@@ -41,6 +43,7 @@ interface StoreValue {
   bookmarks: Loadable<SPFile[]>;
   recentFiles: Loadable<SPFile[]>;
   downloads: Loadable<SPFile[]>;
+  projects: Loadable<SPProject[]>;
 
   getCurrentUser(): Promise<void>;
 
@@ -48,9 +51,23 @@ interface StoreValue {
   getBookmarks(): Promise<void>;
   getRecentFiles(): Promise<void>;
   getDownloads(): Promise<void>;
+  getProjects(force?: boolean): Promise<void>;
 
   togglePin(courseId: string, pin: boolean): Promise<ActionResult>;
   toggleBookmark(fileId: string, bookmark: boolean): Promise<ActionResult>;
+  toggleLike(fileId: string): Promise<{
+    ok: boolean;
+    action?: "liked" | "unliked";
+    likesCount?: number;
+    likedByMe?: boolean;
+    message?: string;
+  }>;
+
+  createProject(name: string, description?: string): Promise<{ ok: boolean; project?: SPProject; message?: string; errors?: Record<string, string[]> }>;
+  updateProject(id: string, name: string, description?: string): Promise<{ ok: boolean; project?: SPProject; message?: string; errors?: Record<string, string[]> }>;
+  deleteProject(id: string): Promise<ActionResult>;
+  addFileToProject(projectId: string, fileId: string): Promise<ActionResult>;
+  removeFileFromProject(projectId: string, fileId: string): Promise<ActionResult>;
 
   setRecent(file: SPFile): Promise<void>;
   removeRecent(file: SPFile): Promise<void>;
@@ -104,6 +121,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [downloads, setDownloads] = useState<Loadable<SPFile[]>>({
     status: "initial",
   });
+  const [projects, setProjects] = useState<Loadable<SPProject[]>>({
+    status: "initial",
+  });
 
   // Reset before rendering children so an account change never displays the
   // previous account's data, even for one frame. Never delete persisted history.
@@ -115,6 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setBookmarks({ status: "initial" });
     setRecentFiles({ status: "initial" });
     setDownloads({ status: "initial" });
+    setProjects({ status: "initial" });
   }
   useLayoutEffect(() => {
     activeSession.current = session;
@@ -232,6 +253,115 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [isCurrent, load],
   );
 
+  // --- ToggleLike -----------------------------------------------------------
+  const toggleLike = useCallback(
+    async (fileId: string): Promise<{ ok: boolean; action?: "liked" | "unliked"; likesCount?: number; likedByMe?: boolean; message?: string }> => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        const res = await remoteDataSource.toggleLike(fileId);
+        return { ok: true, action: res.action, likesCount: res.likesCount, likedByMe: res.likedByMe };
+      } catch (e) {
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent],
+  );
+
+  // --- Projects -------------------------------------------------------------
+  const getProjects = useCallback(
+    (force = false) =>
+      load("projects", setProjects, () => remoteDataSource.fetchProjects(), force),
+    [load],
+  );
+
+  const createProject = useCallback(
+    async (name: string, description?: string) => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        const p = await remoteDataSource.createProject(name, description);
+        await getProjects(true);
+        return { ok: true, project: p };
+      } catch (e) {
+        if (e instanceof ServerException) {
+          return { ok: false, message: e.message, errors: e.errors };
+        }
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent, getProjects],
+  );
+
+  const updateProject = useCallback(
+    async (id: string, name: string, description?: string) => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        const p = await remoteDataSource.updateProject(id, name, description);
+        await getProjects(true);
+        return { ok: true, project: p };
+      } catch (e) {
+        if (e instanceof ServerException) {
+          return { ok: false, message: e.message, errors: e.errors };
+        }
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent, getProjects],
+  );
+
+  const deleteProject = useCallback(
+    async (id: string) => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        await remoteDataSource.deleteProject(id);
+        await getProjects(true);
+        return { ok: true } as ActionResult;
+      } catch (e) {
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent, getProjects],
+  );
+
+  const addFileToProject = useCallback(
+    async (projectId: string, fileId: string) => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        await remoteDataSource.addFileToProject(projectId, fileId);
+        await getProjects(true);
+        return { ok: true } as ActionResult;
+      } catch (e) {
+        if (e instanceof ServerException) {
+          if (
+            e.status === 422 &&
+            (e.message.toLowerCase().includes("project is full") || e.message.toLowerCase().includes("max 200 files"))
+          ) {
+            return {
+              ok: false,
+              message: "This project is full (max 200 files) — remove some files or create a new project",
+            };
+          }
+          return { ok: false, message: e.message };
+        }
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent, getProjects],
+  );
+
+  const removeFileFromProject = useCallback(
+    async (projectId: string, fileId: string) => {
+      if (!isCurrent()) return { ok: false, message: "Session changed" };
+      try {
+        await remoteDataSource.removeFileFromProject(projectId, fileId);
+        await getProjects(true);
+        return { ok: true } as ActionResult;
+      } catch (e) {
+        return { ok: false, message: String(e) };
+      }
+    },
+    [isCurrent, getProjects],
+  );
+
   // --- SetRecentFilesCubit / RemoveRecentFilesCubit -------------------------
   const setRecent = useCallback(async (file: SPFile) => {
     if (!isCurrent()) return;
@@ -304,13 +434,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bookmarks,
       recentFiles,
       downloads,
+      projects,
       getCurrentUser,
       getPins,
       getBookmarks,
       getRecentFiles,
       getDownloads,
+      getProjects,
       togglePin,
       toggleBookmark,
+      toggleLike,
+      createProject,
+      updateProject,
+      deleteProject,
+      addFileToProject,
+      removeFileFromProject,
       setRecent,
       removeRecent,
       downloadWithProgress,
@@ -322,13 +460,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bookmarks,
       recentFiles,
       downloads,
+      projects,
       getCurrentUser,
       getPins,
       getBookmarks,
       getRecentFiles,
       getDownloads,
+      getProjects,
       togglePin,
       toggleBookmark,
+      toggleLike,
+      createProject,
+      updateProject,
+      deleteProject,
+      addFileToProject,
+      removeFileFromProject,
       setRecent,
       removeRecent,
       downloadWithProgress,

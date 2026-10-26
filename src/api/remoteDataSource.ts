@@ -10,6 +10,8 @@ import {
   type Course,
   type SPActivity,
   type SPFile,
+  type SPProject,
+  type ProjectMembership,
   type SPRequest,
   type SPRequestItem,
   type ReportType,
@@ -59,18 +61,37 @@ function checkStatus(res: SPResponse, expected: number | number[], actionMsg: st
   const allowed = Array.isArray(expected) ? expected : [expected];
   if (allowed.includes(res.status)) return;
   if (res.status === 429) {
-    throw new ServerException("Too many requests. Please wait a moment and try again.");
+    throw new ServerException("Too many requests. Please wait a moment and try again.", 429);
   }
   try {
     const data = JSON.parse(res.bodyText) as Record<string, unknown>;
-    const msg = data["reason"] ?? data["message"] ?? data["error"];
-    if (typeof msg === "string" && msg.trim() !== "") {
-      throw new ServerException(msg);
+    if (data && typeof data === "object") {
+      if (data["errors"] && typeof data["errors"] === "object" && !Array.isArray(data["errors"])) {
+        const errorsObj = data["errors"] as Record<string, unknown>;
+        const normalizedErrors: Record<string, string[]> = {};
+        const messages: string[] = [];
+        for (const [key, val] of Object.entries(errorsObj)) {
+          if (Array.isArray(val)) {
+            const list = val.map(String);
+            normalizedErrors[key] = list;
+            messages.push(`${key}: ${list.join(", ")}`);
+          } else if (typeof val === "string") {
+            normalizedErrors[key] = [val];
+            messages.push(`${key}: ${val}`);
+          }
+        }
+        const combinedMsg = messages.length > 0 ? messages.join("; ") : `${actionMsg}: ${res.status}`;
+        throw new ServerException(combinedMsg, res.status, normalizedErrors);
+      }
+      const msg = data["reason"] ?? data["message"] ?? data["error"];
+      if (typeof msg === "string" && msg.trim() !== "") {
+        throw new ServerException(msg, res.status);
+      }
     }
   } catch (e) {
     if (e instanceof ServerException) throw e;
   }
-  throw new ServerException(`${actionMsg}: ${res.status}`);
+  throw new ServerException(`${actionMsg}: ${res.status}`, res.status);
 }
 
 export const remoteDataSource = {
@@ -340,6 +361,205 @@ export const remoteDataSource = {
       true,
     );
     checkStatus(res, [200, 404], "Failed to remove bookmark");
+  },
+
+  async toggleLike(fileId: string): Promise<{ action: "liked" | "unliked"; likesCount: number; likedByMe: boolean }> {
+    if (MOCK_BACKEND) return mockRemote.toggleLike(fileId);
+
+    const res = await transport(
+      "POST",
+      `${BACKEND_URL}/api/files/${fileId}/like`,
+      undefined,
+      true,
+    );
+    checkStatus(res, 200, "Failed to update like");
+    const data = JSON.parse(res.bodyText) as {
+      action: "liked" | "unliked";
+      likes_count: number;
+      liked_by_me: boolean;
+    };
+    return {
+      action: data.action,
+      likesCount: data.likes_count,
+      likedByMe: data.liked_by_me,
+    };
+  },
+
+  async fetchLikeStatus(fileId: string): Promise<{ likesCount: number; likedByMe: boolean }> {
+    if (MOCK_BACKEND) return mockRemote.fetchLikeStatus(fileId);
+
+    const res = await transport(
+      "GET",
+      `${BACKEND_URL}/api/files/${fileId}/like`,
+      undefined,
+      true,
+    );
+    checkStatus(res, 200, "Failed to load like status");
+    const data = JSON.parse(res.bodyText) as {
+      likes_count: number;
+      liked_by_me: boolean;
+    };
+    return {
+      likesCount: data.likes_count,
+      likedByMe: data.liked_by_me,
+    };
+  },
+
+  async fetchProjects(): Promise<SPProject[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchProjects();
+
+    const res = await transport("GET", `${BACKEND_URL}/api/projects`, undefined, true);
+    checkStatus(res, 200, "Failed to load projects");
+    const data = JSON.parse(res.bodyText) as { data: any[] };
+    return data.data.map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.is_public,
+      shareToken: p.share_token,
+      fileCount: p.file_count ?? 0,
+      insertedAt: p.inserted_at,
+      updatedAt: p.updated_at,
+    }));
+  },
+
+  async fetchProject(id: string): Promise<SPProject> {
+    if (MOCK_BACKEND) return mockRemote.fetchProject(id);
+
+    const res = await transport("GET", `${BACKEND_URL}/api/projects/${id}`, undefined, true);
+    checkStatus(res, 200, "Failed to load project");
+    const p = (JSON.parse(res.bodyText) as { data: any }).data;
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.is_public,
+      shareToken: p.share_token,
+      files: (p.files || []).map(fileFromJson),
+      insertedAt: p.inserted_at,
+      updatedAt: p.updated_at,
+    };
+  },
+
+  async createProject(name: string, description?: string): Promise<SPProject> {
+    if (MOCK_BACKEND) return mockRemote.createProject(name, description);
+
+    const res = await transport(
+      "POST",
+      `${BACKEND_URL}/api/projects`,
+      JSON.stringify({ name, description }),
+      true,
+    );
+    checkStatus(res, 201, "Failed to create project");
+    const p = (JSON.parse(res.bodyText) as { data: any }).data;
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.is_public,
+      shareToken: p.share_token,
+      fileCount: 0,
+      files: [],
+      insertedAt: p.inserted_at,
+      updatedAt: p.updated_at,
+    };
+  },
+
+  async updateProject(id: string, name: string, description?: string): Promise<SPProject> {
+    if (MOCK_BACKEND) return mockRemote.updateProject(id, name, description);
+
+    const res = await transport(
+      "PATCH",
+      `${BACKEND_URL}/api/projects/${id}`,
+      JSON.stringify({ name, description }),
+      true,
+    );
+    checkStatus(res, 200, "Failed to update project");
+    const p = (JSON.parse(res.bodyText) as { data: any }).data;
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.is_public,
+      shareToken: p.share_token,
+      insertedAt: p.inserted_at,
+      updatedAt: p.updated_at,
+    };
+  },
+
+  async deleteProject(id: string): Promise<void> {
+    if (MOCK_BACKEND) return mockRemote.deleteProject(id);
+
+    const res = await transport("DELETE", `${BACKEND_URL}/api/projects/${id}`, undefined, true);
+    checkStatus(res, 200, "Failed to delete project");
+  },
+
+  async addFileToProject(projectId: string, fileId: string): Promise<void> {
+    if (MOCK_BACKEND) return mockRemote.addFileToProject(projectId, fileId);
+
+    const res = await transport(
+      "POST",
+      `${BACKEND_URL}/api/projects/${projectId}/files`,
+      JSON.stringify({ file_id: fileId }),
+      true,
+    );
+    checkStatus(res, 201, "Failed to add file to project");
+  },
+
+  async removeFileFromProject(projectId: string, fileId: string): Promise<void> {
+    if (MOCK_BACKEND) return mockRemote.removeFileFromProject(projectId, fileId);
+
+    const res = await transport(
+      "DELETE",
+      `${BACKEND_URL}/api/projects/${projectId}/files/${fileId}`,
+      undefined,
+      true,
+    );
+    checkStatus(res, 200, "Failed to remove file from project");
+  },
+
+  async enableProjectShare(projectId: string): Promise<{ isPublic: boolean; shareToken: string }> {
+    if (MOCK_BACKEND) return mockRemote.enableProjectShare(projectId);
+
+    const res = await transport("POST", `${BACKEND_URL}/api/projects/${projectId}/share`, undefined, true);
+    checkStatus(res, 200, "Failed to enable share");
+    const data = JSON.parse(res.bodyText) as { is_public: boolean; share_token: string };
+    return { isPublic: data.is_public, shareToken: data.share_token };
+  },
+
+  async disableProjectShare(projectId: string): Promise<void> {
+    if (MOCK_BACKEND) return mockRemote.disableProjectShare(projectId);
+
+    const res = await transport("DELETE", `${BACKEND_URL}/api/projects/${projectId}/share`, undefined, true);
+    checkStatus(res, 200, "Failed to disable share");
+  },
+
+  async fetchFileProjectMemberships(fileId: string): Promise<ProjectMembership[]> {
+    if (MOCK_BACKEND) return mockRemote.fetchFileProjectMemberships(fileId);
+
+    const res = await transport("GET", `${BACKEND_URL}/api/file-projects/${fileId}`, undefined, true);
+    checkStatus(res, 200, "Failed to load project memberships");
+    const data = JSON.parse(res.bodyText) as { data: any[] };
+    return data.data.map((m) => ({
+      id: m.id,
+      name: m.name,
+      inProject: m.in_project,
+    }));
+  },
+
+  async fetchSharedProject(token: string): Promise<SPProject> {
+    if (MOCK_BACKEND) return mockRemote.fetchSharedProject(token);
+
+    const res = await transport("GET", `${BACKEND_URL}/api/shared/${token}`, undefined, false);
+    checkStatus(res, 200, "Failed to load shared project");
+    const p = (JSON.parse(res.bodyText) as { data: any }).data;
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: true,
+      files: (p.files || []).map(fileFromJson),
+    };
   },
 
   /// Download the bytes of [file] with progress, hand them to the browser's

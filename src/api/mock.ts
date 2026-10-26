@@ -1,8 +1,10 @@
 /// In-browser mock backend used whenever VITE_BACKEND_URL is empty —
 /// the README's "demo mode": seeded IITR-style data, instant fake sign-in
 /// and simulated uploads/downloads so every page stays explorable offline.
-import type { Branch, Course, SPActivity, SPFile, SPRequest, SPRequestItem, User } from "../types";
+import type { Branch, Course, SPActivity, SPFile, SPProject, ProjectMembership, SPRequest, SPRequestItem, User } from "../types";
 import type { ReportType } from "../types";
+import { ServerException } from "./client";
+import { sanitizeInput } from "../utils/sanitize";
 
 export const MOCK_USER: User = {
   id: "00000000-0000-0000-0000-000000000042",
@@ -218,6 +220,33 @@ let bookmarks: Set<string> = new Set(
     .map((f) => f.id),
 );
 let pendingUpload: SPFile | null = null;
+let mockLikes: Set<string> = new Set();
+let mockLikeCounts: Map<string, number> = new Map();
+
+interface MockProjectState {
+  id: string;
+  name: string;
+  description: string;
+  isPublic: boolean;
+  shareToken: string | null;
+  fileIds: string[];
+  updatedAt: string;
+}
+
+let mockProjects: MockProjectState[] = [
+  {
+    id: "proj-1",
+    name: "Mid terms Eco Prep",
+    description: "Lecture notes and pyqs for eco mids",
+    isPublic: false,
+    shareToken: null,
+    fileIds: [
+      FILES[0]?.id || "f-1",
+      FILES[1]?.id || "f-2",
+    ],
+    updatedAt: new Date().toISOString(),
+  },
+];
 
 function delay<T>(value: T, ms = 220 + Math.random() * 180): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
@@ -306,6 +335,30 @@ export const mockRemote = {
   async removeBookmark(fileIdArg: string): Promise<void> {
     bookmarks.delete(fileIdArg);
     await delay(undefined);
+  },
+
+  async toggleLike(fileId: string): Promise<{ action: "liked" | "unliked"; likesCount: number; likedByMe: boolean }> {
+    const isLiked = mockLikes.has(fileId);
+    let count = mockLikeCounts.get(fileId) ?? 0;
+    if (isLiked) {
+      mockLikes.delete(fileId);
+      count = Math.max(0, count - 1);
+      mockLikeCounts.set(fileId, count);
+      await delay(undefined);
+      return { action: "unliked", likesCount: count, likedByMe: false };
+    } else {
+      mockLikes.add(fileId);
+      count += 1;
+      mockLikeCounts.set(fileId, count);
+      await delay(undefined);
+      return { action: "liked", likesCount: count, likedByMe: true };
+    }
+  },
+
+  async fetchLikeStatus(fileId: string): Promise<{ likesCount: number; likedByMe: boolean }> {
+    const likedByMe = mockLikes.has(fileId);
+    const likesCount = mockLikeCounts.get(fileId) ?? 0;
+    return delay({ likesCount, likedByMe });
   },
 
   async fetchBookmarks(): Promise<SPFile[]> {
@@ -410,6 +463,151 @@ export const mockRemote = {
     });
     await delay(undefined);
     return { reported: request.fileId, types: request.types.length };
+  },
+
+  async fetchProjects(): Promise<SPProject[]> {
+    return delay(
+      mockProjects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        isPublic: p.isPublic,
+        shareToken: p.shareToken,
+        fileCount: p.fileIds.length,
+        updatedAt: p.updatedAt,
+      })),
+    );
+  },
+
+  async fetchProject(id: string): Promise<SPProject> {
+    const p = mockProjects.find((x) => x.id === id);
+    if (!p) throw new Error("Project not found");
+    const files = FILES.filter((f) => p.fileIds.includes(f.id)).map(fileOf);
+    return delay({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.isPublic,
+      shareToken: p.shareToken,
+      fileCount: files.length,
+      files,
+      updatedAt: p.updatedAt,
+    });
+  },
+
+  async createProject(name: string, description?: string): Promise<SPProject> {
+    const cleanName = sanitizeInput(name);
+    const cleanDesc = description !== undefined ? sanitizeInput(description, true) : "";
+    if (!cleanName) {
+      throw new ServerException("name: can't be blank", 422, { name: ["can't be blank"] });
+    }
+    const id = generateUUID();
+    const newProj: MockProjectState = {
+      id,
+      name: cleanName,
+      description: cleanDesc,
+      isPublic: false,
+      shareToken: null,
+      fileIds: [],
+      updatedAt: new Date().toISOString(),
+    };
+    mockProjects.unshift(newProj);
+    return delay({
+      id: newProj.id,
+      name: newProj.name,
+      description: newProj.description,
+      isPublic: false,
+      shareToken: null,
+      fileCount: 0,
+      files: [],
+      updatedAt: newProj.updatedAt,
+    });
+  },
+
+  async updateProject(id: string, name: string, description?: string): Promise<SPProject> {
+    const cleanName = sanitizeInput(name);
+    if (!cleanName) {
+      throw new ServerException("name: can't be blank", 422, { name: ["can't be blank"] });
+    }
+    const p = mockProjects.find((x) => x.id === id);
+    if (!p) throw new Error("Project not found");
+    p.name = cleanName;
+    if (description !== undefined) p.description = sanitizeInput(description, true);
+    p.updatedAt = new Date().toISOString();
+    return delay({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: p.isPublic,
+      shareToken: p.shareToken,
+      updatedAt: p.updatedAt,
+    });
+  },
+
+  async deleteProject(id: string): Promise<void> {
+    mockProjects = mockProjects.filter((x) => x.id !== id);
+    await delay(undefined);
+  },
+
+  async addFileToProject(projectId: string, fileId: string): Promise<void> {
+    const p = mockProjects.find((x) => x.id === projectId);
+    if (!p) throw new Error("Project not found");
+    if (p.fileIds.length >= 200) {
+      throw new ServerException("Project is full (max 200 files)", 422);
+    }
+    if (!p.fileIds.includes(fileId)) {
+      p.fileIds.push(fileId);
+      p.updatedAt = new Date().toISOString();
+    }
+    await delay(undefined);
+  },
+
+  async removeFileFromProject(projectId: string, fileId: string): Promise<void> {
+    const p = mockProjects.find((x) => x.id === projectId);
+    if (!p) throw new Error("Project not found");
+    p.fileIds = p.fileIds.filter((id) => id !== fileId);
+    p.updatedAt = new Date().toISOString();
+    await delay(undefined);
+  },
+
+  async enableProjectShare(projectId: string): Promise<{ isPublic: boolean; shareToken: string }> {
+    const p = mockProjects.find((x) => x.id === projectId);
+    if (!p) throw new Error("Project not found");
+    p.isPublic = true;
+    p.shareToken = p.shareToken || `token-${generateUUID().slice(0, 8)}`;
+    await delay(undefined);
+    return { isPublic: true, shareToken: p.shareToken };
+  },
+
+  async disableProjectShare(projectId: string): Promise<void> {
+    const p = mockProjects.find((x) => x.id === projectId);
+    if (!p) throw new Error("Project not found");
+    p.isPublic = false;
+    p.shareToken = null;
+    await delay(undefined);
+  },
+
+  async fetchFileProjectMemberships(fileId: string): Promise<ProjectMembership[]> {
+    return delay(
+      mockProjects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        inProject: p.fileIds.includes(fileId),
+      })),
+    );
+  },
+
+  async fetchSharedProject(token: string): Promise<SPProject> {
+    const p = mockProjects.find((x) => x.shareToken === token && x.isPublic);
+    if (!p) throw new Error("Shared project not found");
+    const files = FILES.filter((f) => p.fileIds.includes(f.id)).map(fileOf);
+    return delay({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      isPublic: true,
+      files,
+    });
   },
 };
 

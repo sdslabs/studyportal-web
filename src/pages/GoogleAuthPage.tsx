@@ -1,7 +1,7 @@
 import { useAuth } from "../auth/AuthContext";
 import { useSPSnackbar } from "../services/snackbar";
 import { SPMaterialButton } from "../components/SPMaterialButton";
-import { Loader } from "../components/Loader";
+import { AuthPageSkeleton } from "../components/Loader";
 
 function BulletIcon() {
   return (
@@ -15,14 +15,16 @@ export function GoogleAuthPage() {
   const { state, signInWithGoogle } = useAuth();
   const snackbar = useSPSnackbar();
 
-  if (state.kind === "loading") return <Loader />;
+  if (state.kind === "loading") return <AuthPageSkeleton />;
 
   return (
     <div className="sp-auth-page">
       <div className="sp-auth-brand">
         <div className="row">
           <img src="/svgs/logo.png" alt="" />
-          <span>StudyPortal</span>
+          <div className="sp-auth-brand-text">
+            <span>StudyPortal</span>
+          </div>
         </div>
         <h1>All your course material, in one place.</h1>
         <ul>
@@ -58,7 +60,19 @@ export function GoogleAuthPage() {
           </div>
           <div className="sp-auth-note">Sign in using your IITR email ID</div>
         </div>
+        <div className="sp-auth-footer">
+          <a
+            href="https://sdslabs.co"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sp-auth-sdslabs-pill"
+            title="SDSLabs"
+          >
+            <img src="/svgs/sdslabs.svg" alt="Made with ❤️ by SDSLabs" />
+          </a>
+        </div>
       </div>
     </div>
   );
 }
+

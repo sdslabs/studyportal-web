@@ -8,8 +8,9 @@ import {
   RecentSection,
   BookmarkedSection,
   DownloadedSection,
+  ProjectsHomeSection,
 } from "../components/HomeSections";
-import { Loader } from "../components/Loader";
+import { SeeAllPinnedSkeleton, SeeAllFilesSkeleton } from "../components/Loader";
 import {
   ConnectivityAwareFailureView,
 } from "../components/ConnectivityAwareFailureView";
@@ -30,6 +31,7 @@ export function PageHead({
   action,
   onBack,
   hideBackOnWeb,
+  hideBack,
 }: {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -37,34 +39,37 @@ export function PageHead({
   action?: React.ReactNode;
   onBack?: () => void;
   hideBackOnWeb?: boolean;
+  hideBack?: boolean;
 }) {
   const nav = useDestinationNav();
   const handleBack = onBack ?? nav.pop;
   const sub = subtitle ?? (trail && trail.length > 1 ? trail[0] : undefined);
 
   return (
-    <div className={`sp-pagehead-bar${hideBackOnWeb ? " sp-hide-back-on-web" : ""}`}>
-      <button
-        type="button"
-        className="sp-back-btn"
-        onClick={handleBack}
-        aria-label="Go back"
-      >
-        <svg
-          width={22}
-          height={22}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+    <div className={`sp-pagehead-bar${hideBackOnWeb ? " sp-hide-back-on-web" : ""}${hideBack ? " sp-no-back" : ""}`}>
+      {!hideBack && (
+        <button
+          type="button"
+          className="sp-back-btn"
+          onClick={handleBack}
+          aria-label="Go back"
         >
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-      </button>
+          <svg
+            width={22}
+            height={22}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+        </button>
+      )}
       <div className="sp-pagehead-content">
         {sub && <span className="sp-pagehead-subtitle">{sub}</span>}
         <h1 className="sp-page-title">{title}</h1>
@@ -103,13 +108,14 @@ export function HomePage() {
   const store = useStore();
   const nav = useDestinationNav();
 
-  const { getPins, getBookmarks, getRecentFiles, getDownloads } = store;
+  const { getPins, getBookmarks, getRecentFiles, getDownloads, getProjects } = store;
   useEffect(() => {
     void getPins();
     void getBookmarks();
     void getRecentFiles();
     void getDownloads();
-  }, [getPins, getBookmarks, getRecentFiles, getDownloads]);
+    void getProjects();
+  }, [getPins, getBookmarks, getRecentFiles, getDownloads, getProjects]);
 
   const { recentFiles, bookmarks, downloads } = store;
 
@@ -133,6 +139,8 @@ export function HomePage() {
       </div>
 
       <PinnedSection onTap={() => nav.push({ type: "seeAllPinned" })} />
+      <div style={{ height: 24 }} />
+      <ProjectsHomeSection onSeeAll={() => nav.push({ type: "projects" })} />
       <div style={{ height: 24 }} />
       <RecentSection
         state={recentFiles}
@@ -215,7 +223,7 @@ export function SeeAllPinnedPage() {
         onRetry={() => void store.getPins()}
       />
     );
-  if (pins.status !== "loaded") return <Loader />;
+  if (pins.status !== "loaded") return <SeeAllPinnedSkeleton />;
 
   return (
     <div className="sp-page">
@@ -314,7 +322,7 @@ export function SeeAllRecentPage() {
         onRetry={() => void store.getRecentFiles()}
       />
     );
-  if (recentFiles.status !== "loaded") return <Loader />;
+  if (recentFiles.status !== "loaded") return <SeeAllFilesSkeleton title="Recent files" subtitle="Recent" />;
 
   const bookmarkedIds = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
@@ -328,7 +336,7 @@ export function SeeAllRecentPage() {
         screen="your recent files"
         allFiles={recentFiles.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} courseOnTop={true} />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} showCourse={true} />
         )}
       />
     </div>
@@ -351,7 +359,7 @@ export function SeeAllBookmarkedPage() {
         onRetry={() => void store.getBookmarks()}
       />
     );
-  if (bookmarks.status !== "loaded") return <Loader />;
+  if (bookmarks.status !== "loaded") return <SeeAllFilesSkeleton title="Bookmarked files" subtitle="Bookmarked" />;
 
   return (
     <div className="sp-page">
@@ -360,7 +368,7 @@ export function SeeAllBookmarkedPage() {
         screen="your bookmarks"
         allFiles={bookmarks.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={true} courseOnTop={true} />
+          <FileTile file={file} isBookmarked={true} showCourse={true} />
         )}
       />
     </div>
@@ -384,7 +392,7 @@ export function SeeAllDownloadedPage() {
         onRetry={() => void store.getDownloads()}
       />
     );
-  if (downloads.status !== "loaded") return <Loader />;
+  if (downloads.status !== "loaded") return <SeeAllFilesSkeleton title="Downloaded files" subtitle="Downloaded" />;
 
   const bookmarkedIds = new Set(
     bookmarks.status === "loaded" ? bookmarks.data.map((f) => f.id) : [],
@@ -398,7 +406,7 @@ export function SeeAllDownloadedPage() {
         screen="your downloads"
         allFiles={downloads.data}
         buildTile={(file) => (
-          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} courseOnTop={true} />
+          <FileTile file={file} isBookmarked={bookmarkedIds.has(file.id)} bookmarkReady={bookmarks.status === "loaded"} showCourse={true} />
         )}
       />
     </div>

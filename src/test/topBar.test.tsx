@@ -59,7 +59,7 @@ describe("TopBar & Avatar Dropdown UX", () => {
     expect(screen.queryByRole("button", { name: /^upload$/i })).not.toBeInTheDocument();
   });
 
-  it("opens the account menu upon clicking the avatar, with Profile, Activity, and Log out", () => {
+  it("opens the account menu upon clicking the avatar, with only Name, Email, and Log out (no Profile or Activity)", () => {
     render(<TopBar />);
 
     const avatarBtn = screen.getByRole("button", { name: /account menu/i });
@@ -76,38 +76,16 @@ describe("TopBar & Avatar Dropdown UX", () => {
     expect(screen.getByText("Anee Jain")).toBeInTheDocument();
     expect(screen.getByText("anee@iitr.ac.in")).toBeInTheDocument();
 
-    // Contains Profile, Activity, and Log out
-    expect(screen.getByRole("button", { name: "Profile" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Activity" })).toBeInTheDocument();
+    // Contains Log out
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+
+    // Does NOT contain Profile or Activity
+    expect(screen.queryByRole("button", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activity" })).not.toBeInTheDocument();
 
     // Does NOT contain duplicate Upload files or Request files
     expect(screen.queryByRole("button", { name: "Upload files" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request files" })).not.toBeInTheDocument();
-  });
-
-  it("navigates to Profile when clicking the user header or the Profile item in the menu", () => {
-    render(<TopBar />);
-
-    const avatarBtn = screen.getByRole("button", { name: /account menu/i });
-    fireEvent.click(avatarBtn);
-
-    const profileItem = screen.getByRole("button", { name: "Profile" });
-    fireEvent.click(profileItem);
-
-    expect(mockSwitchTab).toHaveBeenCalledWith(2);
-  });
-
-  it("navigates to Activity when clicking the Activity item in the menu", () => {
-    render(<TopBar />);
-
-    const avatarBtn = screen.getByRole("button", { name: /account menu/i });
-    fireEvent.click(avatarBtn);
-
-    const activityItem = screen.getByRole("button", { name: "Activity" });
-    fireEvent.click(activityItem);
-
-    expect(mockPush).toHaveBeenCalledWith({ type: "activity" });
   });
 
   it("triggers logout dialog when clicking Log out", () => {

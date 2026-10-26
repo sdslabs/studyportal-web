@@ -1,6 +1,7 @@
 /// Ports of file_tile.dart / file_tile_view.dart / more_vertical_dots.dart /
 /// sp_pop_up_menu_item.dart.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SPFile } from "../types";
 import { localFileStore, remoteDataSource } from "../api/remoteDataSource";
 import { getIsDownloading, useStore } from "../store/store";
@@ -17,6 +18,7 @@ export function FileTile({
   bookmarkReady = true,
   showCourse = false,
   courseOnTop = false,
+  onRemoveFromProject,
 }: {
   file: SPFile;
   isBookmarked: boolean;
@@ -25,6 +27,8 @@ export function FileTile({
   showCourse?: boolean;
   /** Shows the course code on top in bold, and filename underneath (Recent style). */
   courseOnTop?: boolean;
+  /** Optional callback to remove file from current project when displayed in project view */
+  onRemoveFromProject?: (file: SPFile) => void;
 }) {
   const store = useStore();
   const snackbar = useSPSnackbar();
@@ -33,6 +37,48 @@ export function FileTile({
   const [menuOpen, setMenuOpen] = useState(false);
   const opening = useRef<AbortController | null>(null);
   useEffect(() => () => opening.current?.abort(), []);
+
+  // Likes state with optimistic update & debounce
+  const [likesCount, setLikesCount] = useState(file.likesCount ?? 0);
+  const [liked, setLiked] = useState(file.likedByMe ?? false);
+  const likePending = useRef(false);
+
+  useEffect(() => {
+    setLikesCount(file.likesCount ?? 0);
+    setLiked(file.likedByMe ?? false);
+  }, [file.likesCount, file.likedByMe]);
+
+  async function handleToggleLike(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (likePending.current) return;
+    likePending.current = true;
+
+    const prevLiked = liked;
+    const prevCount = likesCount;
+    const nextLiked = !prevLiked;
+    const nextCount = nextLiked ? prevCount + 1 : Math.max(0, prevCount - 1);
+
+    setLiked(nextLiked);
+    setLikesCount(nextCount);
+
+    try {
+      const res = await store.toggleLike(file.id);
+      if (res.ok && res.likesCount != null && res.likedByMe != null) {
+        setLikesCount(res.likesCount);
+        setLiked(res.likedByMe);
+      } else {
+        setLiked(prevLiked);
+        setLikesCount(prevCount);
+        snackbar(res.message || "Failed to update like");
+      }
+    } catch {
+      setLiked(prevLiked);
+      setLikesCount(prevCount);
+      snackbar("Failed to update like");
+    } finally {
+      likePending.current = false;
+    }
+  }
 
   // The tap on the tile itself: open the in-page PDF preview modal
   // and record the document in recent files.
@@ -117,58 +163,136 @@ export function FileTile({
           </>
         )}
       </div>
-      <div className="sp-popup-anchor">
+
+      <div className="sp-file-actions">
         <button
-          className="sp-dots-btn"
-          aria-label="More options"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen((v) => !v);
-          }}
+          type="button"
+          className={`sp-file-like-btn${liked ? " liked" : ""}`}
+          onClick={handleToggleLike}
+          aria-label={liked ? "Liked" : "Like"}
+          title={liked ? "Liked" : "Like"}
         >
-          <img src="/svgs/more_vertical_dots_black.svg" alt="" width={16} height={16} />
+          <svg
+            className="sp-like-icon"
+            width={13}
+            height={13}
+            viewBox="0 0 24 24"
+            fill={liked ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth={liked ? 2.3 : 1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+          </svg>
+          {likesCount > 0 && <span className="sp-like-count">{likesCount}</span>}
         </button>
-        {menuOpen && (
-          <SPopupMenu onClose={() => setMenuOpen(false)}>
-            <button
-              className="sp-popup-item"
-              disabled={!bookmarkReady}
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                void toggleBookmarkAction();
-              }}
-            >
-              <img
-                src={isBookmarked ? "/svgs/bookmark_filled.svg" : "/svgs/bookmark.svg"}
-                alt=""
-              />
-              <span>{isBookmarked ? "Remove" : "Bookmark"}</span>
-            </button>
-            <button
-              className="sp-popup-item"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                void download();
-              }}
-            >
-              <img src="/svgs/download_icon.svg" alt="" />
-              <span>Download</span>
-            </button>
-            <button
-              className="sp-popup-item red"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                uiHost.openReportSheet(file);
-              }}
-            >
-              <img src="/svgs/report_icon.svg" alt="" />
-              <span>Report</span>
-            </button>
-          </SPopupMenu>
-        )}
+
+        <div className="sp-popup-anchor">
+          <button
+            className="sp-dots-btn"
+            aria-label="More options"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen((v) => !v);
+            }}
+          >
+            <img src="/svgs/more_vertical_dots_black.svg" alt="" width={16} height={16} />
+          </button>
+          {menuOpen && (
+            <SPopupMenu onClose={() => setMenuOpen(false)}>
+              <button
+                className="sp-popup-item"
+                disabled={!bookmarkReady}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  void toggleBookmarkAction();
+                }}
+              >
+                <img
+                  src={isBookmarked ? "/svgs/bookmark_filled.svg" : "/svgs/bookmark.svg"}
+                  alt=""
+                />
+                <span>{isBookmarked ? "Remove" : "Bookmark"}</span>
+              </button>
+              <button
+                className="sp-popup-item"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  uiHost.openSaveToProject(file);
+                }}
+              >
+                <svg
+                  width={16}
+                  height={16}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  <line x1="12" y1="11" x2="12" y2="17" />
+                  <line x1="9" y1="14" x2="15" y2="14" />
+                </svg>
+                <span>Save to Project</span>
+              </button>
+              {onRemoveFromProject != null && (
+                <button
+                  className="sp-popup-item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onRemoveFromProject(file);
+                  }}
+                >
+                  <svg
+                    width={16}
+                    height={16}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                  <span>Remove from project</span>
+                </button>
+              )}
+              <button
+                className="sp-popup-item"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  void download();
+                }}
+              >
+                <img src="/svgs/download_icon.svg" alt="" />
+                <span>Download</span>
+              </button>
+              <button
+                className="sp-popup-item red"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  uiHost.openReportSheet(file);
+                }}
+              >
+                <img src="/svgs/report_icon.svg" alt="" />
+                <span>Report</span>
+              </button>
+            </SPopupMenu>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -178,48 +302,104 @@ function fileNameOf(file: SPFile): string {
   return file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
 }
 
-/// PopupMenuButton equivalent: closes on outside click / Escape / scroll.
+/// PopupMenuButton equivalent: closes on outside click / Escape, and moves with anchor on scroll.
 function SPopupMenu({
   children,
   onClose,
+  anchorRef,
 }: {
   children: React.ReactNode;
   onClose: () => void;
+  anchorRef?: React.RefObject<HTMLElement | null>;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const markerRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Position relative to the anchor, dynamically updating when the page or any parent container scrolls
+  useLayoutEffect(() => {
+    const updatePosition = () => {
+      const menu = menuRef.current;
+      if (menu == null) return;
+      const anchor = anchorRef?.current || (markerRef.current?.parentElement as HTMLElement | null);
+      if (anchor == null) return;
+
+      const a = anchor.getBoundingClientRect();
+      // If anchor scrolled off-screen, automatically dismiss menu (except in tests where coords are 0)
+      if ((a.bottom < 0 || a.top > window.innerHeight) && (a.top !== 0 || a.bottom !== 0)) {
+        onClose();
+        return;
+      }
+
+      const mW = menu.offsetWidth || 200;
+      const mH = menu.offsetHeight || 160;
+
+      let left = a.right - mW; // right-aligned to the dots
+      left = Math.max(8, Math.min(left, window.innerWidth - mW - 8));
+
+      // Move with the anchor on scroll
+      let top = a.bottom + 2;
+      // If menu would overflow the bottom of the viewport, flip above anchor if room exists
+      if (top + mH > window.innerHeight - 8 && a.top - mH - 2 >= 8) {
+        top = a.top - mH - 2;
+      }
+      top = Math.max(8, Math.min(top, window.innerHeight - mH - 8));
+
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    };
+
+    updatePosition();
+
+    window.addEventListener("scroll", updatePosition, { capture: true, passive: true });
+    window.addEventListener("resize", updatePosition, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", updatePosition, { capture: true });
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [anchorRef, onClose]);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      const menu = menuRef.current;
+      if (!menu) return;
+      const anchor = anchorRef?.current || (markerRef.current?.parentElement as HTMLElement | null);
+      const target = e.target as Node;
+      if (anchor && anchor.contains(target)) {
+        return;
+      }
+      if (!menu.contains(target)) {
+        onClose();
+      }
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+
     document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown, { passive: true });
     window.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
-
-  // Position below the anchor, clamped inside the viewport
-  // (PopupMenuButton positions itself relative to its button).
-  useLayoutEffect(() => {
-    const menu = ref.current;
-    if (menu == null) return;
-    const anchor = menu.parentElement as HTMLElement;
-    const a = anchor.getBoundingClientRect();
-    const mW = menu.offsetWidth;
-    let left = a.right - mW; // right-aligned to the dots, like the original
-    left = Math.max(8, Math.min(left, window.innerWidth - mW - 8));
-    const top = Math.min(a.bottom + 2, window.innerHeight - menu.offsetHeight - 8);
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
-  }, []);
+  }, [anchorRef, onClose]);
 
   return (
-    <div className="sp-popup-menu" ref={ref} onClick={(e) => e.stopPropagation()}>
-      {children}
-    </div>
+    <>
+      <span ref={markerRef} style={{ display: "none" }} aria-hidden="true" />
+      {createPortal(
+        <div
+          className="sp-popup-menu"
+          ref={menuRef}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
+          {children}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

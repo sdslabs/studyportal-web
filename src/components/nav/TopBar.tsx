@@ -96,29 +96,14 @@ export function TopBar() {
           {menuOpen && (
             <div className="sp-account-menu" role="menu">
               {user != null ? (
-                <button
-                  type="button"
-                  className="sp-account-head sp-account-head-btn"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    nav.switchTab(2);
-                  }}
-                  title="View Profile"
-                >
+                <div className="sp-account-head">
                   <span className="name">{user.name}</span>
                   <span className="email">{user.email}</span>
-                </button>
+                </div>
               ) : (
                 <div className="sp-account-head">
                   <span className="email">Loading account…</span>
                 </div>
-              )}
-              <div className="sp-account-sep" />
-              {menuItem("Profile", "/svgs/profile_icon_inactive.svg", () =>
-                nav.switchTab(2),
-              )}
-              {menuItem("Activity", "/svgs/activity.svg", () =>
-                nav.push({ type: "activity" }),
               )}
               <div className="sp-account-sep" />
               {menuItem("Log out", "/svgs/logout.svg", () => {

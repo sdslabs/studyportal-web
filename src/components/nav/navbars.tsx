@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SPBreakpoint } from "../../theme/breakpoints";
 import { useDestinationNav, type SPPage } from "../../navigation/StudyPortalMain";
 
-const DESTINATIONS = [
+export const MOBILE_DESTINATIONS = [
   {
     label: "Home",
     activeIcon: "/svgs/home_icon_active.svg",
@@ -14,16 +14,59 @@ const DESTINATIONS = [
     inactiveIcon: "/svgs/explore_icon_inactive.svg",
   },
   {
+    label: "Projects",
+    activeIcon: "/svgs/projects_icon_active.svg",
+    inactiveIcon: "/svgs/projects_icon_inactive.svg",
+  },
+  {
     label: "Profile",
     activeIcon: "/svgs/profile_icon_active.svg",
     inactiveIcon: "/svgs/profile_icon_inactive.svg",
   },
 ];
 
-const CONTRIBUTE_ACTIONS: { label: string; icon: string; page: SPPage }[] = [
-  { label: "Upload", icon: "/svgs/upload.svg", page: { type: "upload" } },
-  { label: "Request", icon: "/svgs/request.svg", page: { type: "request" } },
-  { label: "Activity", icon: "/svgs/activity.svg", page: { type: "activity" } },
+export const WEB_DESTINATIONS = [
+  {
+    label: "Home",
+    activeIcon: "/svgs/home_icon_active.svg",
+    inactiveIcon: "/svgs/home_icon_inactive.svg",
+  },
+  {
+    label: "Explore",
+    activeIcon: "/svgs/explore_icon_active.svg",
+    inactiveIcon: "/svgs/explore_icon_inactive.svg",
+  },
+  {
+    label: "Projects",
+    activeIcon: "/svgs/projects_icon_active.svg",
+    inactiveIcon: "/svgs/projects_icon_inactive.svg",
+  },
+];
+
+const CONTRIBUTE_ACTIONS: {
+  label: string;
+  activeIcon: string;
+  inactiveIcon: string;
+  page: SPPage;
+}[] = [
+  {
+    label: "Upload",
+    activeIcon: "/svgs/upload.svg",
+    inactiveIcon: "/svgs/upload_inactive.svg",
+    page: { type: "upload" },
+  },
+  {
+    label: "Request",
+    activeIcon: "/svgs/request.svg",
+    inactiveIcon: "/svgs/request_inactive.svg",
+    page: { type: "request" },
+  },
+  {
+    label: "Activity",
+    activeIcon: "/svgs/activity.svg",
+    inactiveIcon: "/svgs/activity_inactive.svg",
+    page: { type: "activity" },
+  },
 ];
 
 export function SPBottomNavBar({
@@ -35,7 +78,7 @@ export function SPBottomNavBar({
 }) {
   return (
     <nav className="sp-bottom-nav" aria-label="Primary">
-      {DESTINATIONS.map((d, i) => (
+      {MOBILE_DESTINATIONS.map((d, i) => (
         <button
           key={d.label}
           type="button"
@@ -97,14 +140,14 @@ export function SPSideNav({
   const showLabels = breakpoint === "expanded";
   const nav = useDestinationNav();
 
-  let activeKey: "home" | "explore" | "profile" | "upload" | "request" | "activity" = "home";
+  let activeKey: "home" | "explore" | "projects" | "upload" | "request" | "activity" = "home";
   if (activePage?.type === "upload") activeKey = "upload";
   else if (activePage?.type === "request") activeKey = "request";
   else if (activePage?.type === "activity") activeKey = "activity";
   else if (activePage?.type === "explore" || activePage?.type === "courseList" || activePage?.type === "filesList") activeKey = "explore";
-  else if (activePage?.type === "profile") activeKey = "profile";
+  else if (activePage?.type === "projects" || activePage?.type === "projectDetail") activeKey = "projects";
   else if (currentIndex === 1) activeKey = "explore";
-  else if (currentIndex === 2) activeKey = "profile";
+  else if (currentIndex === 2) activeKey = "projects";
   else activeKey = "home";
 
   return (
@@ -113,11 +156,11 @@ export function SPSideNav({
       aria-label="Primary"
     >
       <div className="sp-side-section" />
-      {DESTINATIONS.map((d, i) => {
+      {WEB_DESTINATIONS.map((d, i) => {
         const isSelected =
           (i === 0 && activeKey === "home") ||
           (i === 1 && activeKey === "explore") ||
-          (i === 2 && activeKey === "profile");
+          (i === 2 && activeKey === "projects");
         return (
           <SideTile
             key={d.label}
@@ -137,7 +180,7 @@ export function SPSideNav({
         return (
           <SideTile
             key={c.label}
-            icon={<img src={c.icon} alt="" />}
+            icon={<img src={isSelected ? c.activeIcon : c.inactiveIcon} alt="" />}
             label={c.label}
             selected={isSelected}
             showLabels={showLabels}

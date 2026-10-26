@@ -7,6 +7,7 @@ import { authDataSource } from "../auth/authDataSource";
 import { remoteDataSource } from "../api/remoteDataSource";
 import { useStore } from "../store/store";
 import { useSPSnackbar } from "../services/snackbar";
+import { useUIHost } from "./uiHost";
 import { ErrorOutlineIcon } from "./icons";
 
 function triggerDownload(blob: Blob, fileName: string) {
@@ -236,6 +237,7 @@ function PdfPageView({
 export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   const store = useStore();
   const snackbar = useSPSnackbar();
+  const uiHost = useUIHost();
 
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -284,6 +286,54 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
       setInModalToast(null);
     }, 3500);
   }, []);
+
+  // Likes in modal
+  const [modalLikesCount, setModalLikesCount] = useState(file.likesCount ?? 0);
+  const [modalLiked, setModalLiked] = useState(file.likedByMe ?? false);
+  const modalLikePending = useRef(false);
+
+  useEffect(() => {
+    setModalLikesCount(file.likesCount ?? 0);
+    setModalLiked(file.likedByMe ?? false);
+    void remoteDataSource
+      .fetchLikeStatus(file.id)
+      .then((status) => {
+        setModalLikesCount(status.likesCount);
+        setModalLiked(status.likedByMe);
+      })
+      .catch(() => {});
+  }, [file.id, file.likesCount, file.likedByMe]);
+
+  const handleToggleLikeModal = useCallback(async () => {
+    if (modalLikePending.current) return;
+    modalLikePending.current = true;
+
+    const prevLiked = modalLiked;
+    const prevCount = modalLikesCount;
+    const nextLiked = !prevLiked;
+    const nextCount = nextLiked ? prevCount + 1 : Math.max(0, prevCount - 1);
+
+    setModalLiked(nextLiked);
+    setModalLikesCount(nextCount);
+
+    try {
+      const res = await store.toggleLike(file.id);
+      if (res.ok && res.likesCount != null && res.likedByMe != null) {
+        setModalLikesCount(res.likesCount);
+        setModalLiked(res.likedByMe);
+      } else {
+        setModalLiked(prevLiked);
+        setModalLikesCount(prevCount);
+        showToast(res.message || "Failed to update like", "error");
+      }
+    } catch {
+      setModalLiked(prevLiked);
+      setModalLikesCount(prevCount);
+      showToast("Failed to update like", "error");
+    } finally {
+      modalLikePending.current = false;
+    }
+  }, [file.id, modalLiked, modalLikesCount, store, showToast]);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -813,6 +863,44 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
                 Online
               </span>
             )}
+
+            {/* Like Button */}
+            <button
+              className={`sp-pdf-action-btn sp-pdf-like-btn${modalLiked ? " liked" : ""}`}
+              onClick={() => void handleToggleLikeModal()}
+              title={modalLiked ? "Liked" : "Like"}
+              aria-label={modalLiked ? "Liked" : "Like"}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill={modalLiked ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth={modalLiked ? 2.3 : 1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+              <span>{modalLikesCount > 0 ? `${modalLikesCount}` : "Like"}</span>
+            </button>
+
+            {/* Save to Project Button */}
+            <button
+              className="sp-pdf-action-btn sp-pdf-project-btn"
+              onClick={() => uiHost.openSaveToProject(file)}
+              title="Save to Project: organize in your mid-term or exam collection"
+              aria-label="Save to Project"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                <line x1="12" y1="11" x2="12" y2="17" />
+                <line x1="9" y1="14" x2="15" y2="14" />
+              </svg>
+              <span>Project</span>
+            </button>
 
             {/* Save As Button */}
             <button

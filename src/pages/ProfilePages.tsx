@@ -9,10 +9,11 @@ import {
 import { useLoadable, useStore, useOptionalStore, type Loadable } from "../store/store";
 import type { Branch, Course, FileType, SPActivity } from "../types";
 import { fileTypeFromString } from "../types";
-import { Loader } from "../components/Loader";
+import { ProfilePageSkeleton, ActivityPageSkeleton } from "../components/Loader";
 import { ConnectivityAwareFailureView } from "../components/ConnectivityAwareFailureView";
 import { useSPSnackbar } from "../services/snackbar";
 import { RequestedFileTabs } from "../components/FileTabs";
+import { SPSelect } from "../components/SPSelect";
 import { ErrorOutlineIcon, RefreshIcon } from "../components/icons";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
 import { PageHead } from "./HomePages";
@@ -120,7 +121,7 @@ export function ProfilePage() {
       </div>
     );
 
-  return <Loader />;
+  return <ProfilePageSkeleton />;
 }
 
 function ActionButtons() {
@@ -264,33 +265,22 @@ function Dropdown<T>({
           return false;
         });
   return (
-    <div>
-      <div className="sp-select-wrapper">
-        <select
-          className={`sp-select${index < 0 ? " placeholder" : ""}`}
-          value={index < 0 ? "" : index.toString()}
-          disabled={disabled}
-          onChange={(e) => {
-            const idx = Number(e.target.value);
-            if (!Number.isNaN(idx) && options[idx] != null)
-              onChange(options[idx].value);
-          }}
-        >
-          <option value="" hidden>
-            {placeholder}
-          </option>
-          {options.map((o, i) => (
-            <option key={i} value={i}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <span className="sp-select-arrow">
-          <svg width={28} height={28} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M7 10l5 5 5-5z" />
-          </svg>
-        </span>
-      </div>
+    <div style={{ width: "100%" }}>
+      <SPSelect
+        variant="form"
+        value={index < 0 ? "" : String(index)}
+        placeholder={placeholder}
+        disabled={disabled}
+        error={error}
+        searchable={options.length > 7}
+        options={options.map((o, i) => ({ value: String(i), label: o.label }))}
+        onChange={(val) => {
+          const idx = Number(val);
+          if (!Number.isNaN(idx) && options[idx] != null) {
+            onChange(options[idx].value);
+          }
+        }}
+      />
       {error != null && <div className="sp-field-error">{error}</div>}
     </div>
   );
@@ -455,10 +445,14 @@ function UploadPageInner() {
 
   if (uploading)
     return (
-      <div className="sp-page">
+      <div className="sp-page" role="status" aria-label="Uploading file">
         <PageHead title="Upload" onBack={nav.pop} hideBackOnWeb />
-        <Loader />
-        <button type="button" className="sp-text-btn" onClick={() => uploadAbort.current?.abort()}>Cancel upload</button>
+        <div style={{ maxWidth: 640, marginTop: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div className="sp-bone" style={{ width: "100%", height: 160, borderRadius: 12 }} />
+          <div className="sp-bone" style={{ width: "50%", height: 20, borderRadius: 4 }} />
+          <div className="sp-bone" style={{ width: "100%", height: 8, borderRadius: 4 }} />
+        </div>
+        <button type="button" className="sp-text-btn" style={{ marginTop: 16 }} onClick={() => uploadAbort.current?.abort()}>Cancel upload</button>
       </div>
     );
 
@@ -609,42 +603,36 @@ function UploadPageInner() {
                 )}
 
                 <div className="sp-form-label">Select Request</div>
-                <div className="sp-select-wrapper">
-                  <select
-                    className={`sp-select${selectedRequestName === "None" ? " placeholder" : ""}`}
-                    disabled={selectedCourse == null}
-                    value={
-                      pendingRequests.some((r) => r.id === selectedRequestId)
-                        ? (selectedRequestId ?? "None")
-                        : "None"
+                <SPSelect
+                  variant="form"
+                  disabled={selectedCourse == null}
+                  value={
+                    pendingRequests.some((r) => r.id === selectedRequestId)
+                      ? (selectedRequestId ?? "None")
+                      : "None"
+                  }
+                  placeholder="None"
+                  searchable={pendingRequests.length > 7}
+                  options={[
+                    { value: "None", label: "None" },
+                    ...pendingRequests.map((r) => ({
+                      value: r.id,
+                      label: `${r.courseCode} ${r.description}`,
+                    })),
+                  ]}
+                  onChange={(v) => {
+                    if (v === "None" || requests.state.status !== "loaded") {
+                      setSelectedRequestName("None");
+                      setSelectedRequestId(null);
+                    } else {
+                      const found = requests.state.data.find((r) => r.id === v);
+                      setSelectedRequestId(found?.id ?? null);
+                      setSelectedRequestName(
+                        found ? `${found.courseCode} ${found.description}` : "None",
+                      );
                     }
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === "None" || requests.state.status !== "loaded") {
-                        setSelectedRequestName("None");
-                        setSelectedRequestId(null);
-                      } else {
-                        const found = requests.state.data.find((r) => r.id === v);
-                        setSelectedRequestId(found?.id ?? null);
-                        setSelectedRequestName(
-                          found ? `${found.courseCode} ${found.description}` : "None",
-                        );
-                      }
-                    }}
-                  >
-                    <option value="None">None</option>
-                    {pendingRequests.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {`${r.courseCode} ${r.description}`}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="sp-select-arrow">
-                    <svg width={28} height={28} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M7 10l5 5 5-5z" />
-                    </svg>
-                  </span>
-                </div>
+                  }}
+                />
 
                 <div className="sp-form-label">Select File Type</div>
                 <RequestedFileTabs filetype={setFileType} />
@@ -759,9 +747,15 @@ function RequestPageInner() {
 
   if (submitting)
     return (
-      <div className="sp-page">
+      <div className="sp-page" role="status" aria-label="Submitting request">
         <PageHead title="Request" onBack={nav.pop} hideBackOnWeb />
-        <Loader />
+        <div style={{ maxWidth: 640, marginTop: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div className="sp-bone" style={{ width: 140, height: 18, borderRadius: 4 }} />
+          <div className="sp-bone" style={{ width: "100%", height: 44, borderRadius: 8 }} />
+          <div className="sp-bone" style={{ width: 120, height: 18, borderRadius: 4 }} />
+          <div className="sp-bone" style={{ width: "100%", height: 44, borderRadius: 8 }} />
+          <div className="sp-bone" style={{ width: 160, height: 42, borderRadius: 8 }} />
+        </div>
       </div>
     );
 
@@ -885,7 +879,7 @@ export function ActivityPage() {
   const store = useOptionalStore();
   const activities = useLoadable(signal => remoteDataSource.getActivities(signal));
   const [scope, setScope] = useState<ActivityScope>("personal");
-  const [filter, setFilter] = useState<ActivityFilter>("pending");
+  const [filter, setFilter] = useState<ActivityFilter>("all");
   const ast = activities.state;
 
   const currentUser =
@@ -907,12 +901,7 @@ export function ActivityPage() {
   };
 
   if (ast.status === "initial" || ast.status === "loading") {
-    return (
-      <div className="sp-page">
-        <PageHead title="Activity" onBack={nav.pop} hideBackOnWeb />
-        <Loader />
-      </div>
-    );
+    return <ActivityPageSkeleton />;
   }
 
   if (ast.status === "failure")
@@ -991,7 +980,7 @@ export function ActivityPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="sp-section-empty">
+          <div className="sp-section-empty sp-activity-empty">
             <span className="big">
               No {filter === "all" ? "" : filter}{" "}
               {scope === "personal" ? "personal " : ""}activity

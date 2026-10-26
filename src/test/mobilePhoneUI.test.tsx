@@ -67,8 +67,14 @@ describe("Mobile Phone Navigation (mimicking Flutter SPBottomNavBar)", () => {
     expect(exploreBtn).not.toHaveAttribute("aria-current");
     expect(exploreBtn.className).not.toContain("selected");
 
-    // Switch active tab to Profile (index 2)
+    // Switch active tab to Projects (index 2)
     rerender(<SPBottomNavBar currentIndex={2} onTap={onTap} />);
+    const projectsBtn = screen.getByRole("button", { name: /projects/i });
+    expect(projectsBtn).toHaveAttribute("aria-current", "page");
+    expect(projectsBtn.className).toContain("selected");
+
+    // Switch active tab to Profile (index 3)
+    rerender(<SPBottomNavBar currentIndex={3} onTap={onTap} />);
     const profileBtn = screen.getByRole("button", { name: /profile/i });
     expect(profileBtn).toHaveAttribute("aria-current", "page");
     expect(profileBtn.className).toContain("selected");
@@ -81,8 +87,11 @@ describe("Mobile Phone Navigation (mimicking Flutter SPBottomNavBar)", () => {
     fireEvent.click(screen.getByRole("button", { name: /explore/i }));
     expect(onTap).toHaveBeenCalledWith(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /profile/i }));
+    fireEvent.click(screen.getByRole("button", { name: /projects/i }));
     expect(onTap).toHaveBeenCalledWith(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /profile/i }));
+    expect(onTap).toHaveBeenCalledWith(3);
 
     fireEvent.click(screen.getByRole("button", { name: /home/i }));
     expect(onTap).toHaveBeenCalledWith(0);
@@ -95,10 +104,11 @@ describe("Desktop SPSideNav (unified navigation and contribution rail)", () => {
     const onTap = vi.fn();
     render(<SPSideNav currentIndex={0} onTap={onTap} breakpoint="expanded" />);
 
-    // Primary destinations exist
+    // Primary destinations exist on web (Profile removed for web view)
     expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.getByText("Explore")).toBeInTheDocument();
-    expect(screen.getByText("Profile")).toBeInTheDocument();
+    expect(screen.getByText("Projects")).toBeInTheDocument();
+    expect(screen.queryByText("Profile")).not.toBeInTheDocument();
 
     // Contribute actions exist in sidebar
     expect(screen.getByText("Contribute")).toBeInTheDocument();
@@ -126,7 +136,8 @@ describe("Desktop SPSideNav (unified navigation and contribution rail)", () => {
     // In collapsed rail, labels are visually hidden but aria-labels remain for screen readers
     expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Explore" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Projects" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Profile" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Request" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Activity" })).toBeInTheDocument();
@@ -349,7 +360,7 @@ describe("Design Refinements Across All Screen Widths", () => {
     expect(container.querySelector(".sp-popup-anchor")).toBeInTheDocument();
   });
 
-  it("renders RecentSection with sp-file-section-body container and no course subtitles", async () => {
+  it("renders RecentSection with sp-file-section-body container and course code in Projects format", async () => {
     const { RecentSection } = await import("../components/HomeSections");
     const testFiles = [
       {
@@ -380,9 +391,10 @@ describe("Design Refinements Across All Screen Widths", () => {
     const body = container.querySelector(".sp-file-section-body");
     expect(body).toBeInTheDocument();
 
-    // Contains the file tile with no course code subtitle
+    // Contains the file tile with course code subtitle matching Projects format
     expect(container.querySelector(".file-name")).toBeInTheDocument();
-    expect(container.querySelector(".file-course")).toBeNull();
+    expect(container.querySelector(".file-course")).toBeInTheDocument();
+    expect(container.querySelector(".file-course")?.textContent).toBe("MAB-103");
 
     // See all action is rendered
     expect(screen.getByRole("button", { name: /see all/i })).toBeInTheDocument();
@@ -432,5 +444,66 @@ describe("Design Refinements Across All Screen Widths", () => {
     const card = container.querySelector(".sp-file-scroll-section");
     expect(card).toBeInTheDocument();
   });
+
+  it("renders ProjectCard and NewProjectCard sharing square card structure with CourseCard", async () => {
+    const { ProjectCard, NewProjectCard } = await import("../components/ProjectCard");
+    const testProject = {
+      id: "p-1",
+      name: "mid term math",
+      description: "mte prep",
+      isPublic: false,
+      filesCount: 3,
+      createdAt: "2026-10-20",
+      updatedAt: "2026-10-25",
+    };
+
+    const { container: projContainer } = render(
+      <ProjectCard project={testProject} onClick={() => {}} />,
+    );
+    const card = projContainer.querySelector(".sp-project-card");
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveClass("sp-course-card");
+    expect(card?.querySelector(".sp-course-card-pattern")).toBeInTheDocument();
+    expect(card?.querySelector(".titles")).toBeInTheDocument();
+    expect(card?.querySelector(".code-text")?.textContent).toBe("mid term math");
+
+    const { container: newProjContainer } = render(
+      <NewProjectCard onClick={() => {}} />,
+    );
+    const newCard = newProjContainer.querySelector(".sp-new-project-card");
+    expect(newCard).toBeInTheDocument();
+    expect(newCard?.querySelector(".sp-new-project-title")?.textContent).toBe("Create New Project");
+  });
+
+  it("calculates columns dynamically according to width and renders beyond 4 pins on wide containers", async () => {
+    const { useResponsiveColumns } = await import("../components/HomeSections");
+    const { renderHook, act } = await import("@testing-library/react");
+
+    // Test hook default count
+    const { result } = renderHook(() => useResponsiveColumns(160, 16, 4));
+    expect(result.current.cols).toBe(4);
+
+    // Mock an element with width 1100px (1060px inner width with 20px padding)
+    const mockEl = document.createElement("div");
+    Object.defineProperty(mockEl, "clientWidth", { value: 1100, configurable: true });
+    Object.defineProperty(result.current.containerRef, "current", { value: mockEl, configurable: true });
+
+    // Trigger window resize event to run update
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    // innerW = 1100 - 0 = 1100 (in jsdom computed padding default 0)
+    // Math.floor((1100 + 16) / 176) = Math.floor(1116 / 176) = 6
+    expect(result.current.cols).toBe(6);
+
+    // Test mobile width < 720px sets 2 columns (single row)
+    Object.defineProperty(mockEl, "clientWidth", { value: 500, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(result.current.cols).toBe(2);
+  });
 });
+
 

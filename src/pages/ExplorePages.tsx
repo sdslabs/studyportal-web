@@ -5,11 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import { remoteDataSource } from "../api/remoteDataSource";
 import { useLoadable, useStore } from "../store/store";
 import type { Course } from "../types";
-import { Loader } from "../components/Loader";
+import {
+  ExplorePageSkeleton,
+  CourseListPageSkeleton,
+  FilesListPageSkeleton,
+} from "../components/Loader";
 import { ScrollSection } from "../components/ScrollSection";
 import { BranchCard, CourseCard, COMPONENT_BADGE, type BadgePlacement } from "../components/Cards";
 import { FileTabs } from "../components/FileTabs";
 import { FileTile } from "../components/FileTile";
+import { SPSelect } from "../components/SPSelect";
 import {
   ConnectivityAwareFailureView,
 } from "../components/ConnectivityAwareFailureView";
@@ -27,7 +32,7 @@ export function ExplorePage() {
   const [tab, setTab] = useState(0);
   const st = branches.state;
 
-  if (st.status === "initial" || st.status === "loading") return <Loader />;
+  if (st.status === "initial" || st.status === "loading") return <ExplorePageSkeleton />;
 
   if (st.status === "failure")
     return (
@@ -336,7 +341,8 @@ export function CampusElectivesView() {
 
   const st = electives.state;
 
-  if (st.status === "initial" || st.status === "loading") return <Loader />;
+  if (st.status === "initial" || st.status === "loading")
+    return <CourseListPageSkeleton branchName="Campus Electives" />;
 
   if (st.status === "failure")
     return (
@@ -404,30 +410,24 @@ export function CampusElectivesView() {
 
         {departments.length > 0 && (
           <div className="sp-dept-dropdown-container">
-            <div className="sp-dept-select-wrapper">
-              <select
-                id="sp-dept-select"
-                aria-label="Filter by department"
-                className="sp-dept-select"
-                value={selectedDept ?? ""}
-                onChange={(e) => {
-                  setSelectedDept(e.target.value || null);
-                  e.currentTarget.blur();
-                }}
-              >
-                <option value="">All Departments ({departments.length})</option>
-                {departments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept.replace(/^Department of |^Centre for |^Centre of Excellence in /i, "")}
-                  </option>
-                ))}
-              </select>
-              <span className="sp-dept-select-arrow" aria-hidden="true">
-                <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M7 10l5 5 5-5z" />
-                </svg>
-              </span>
-            </div>
+            <SPSelect
+              id="sp-dept-select"
+              aria-label="Filter by department"
+              variant="filter"
+              value={selectedDept ?? ""}
+              placeholder={`All Departments (${departments.length})`}
+              options={[
+                { value: "", label: `All Departments (${departments.length})` },
+                ...departments.map((dept) => ({
+                  value: dept,
+                  label: dept.replace(/^Department of |^Centre for |^Centre of Excellence in /i, ""),
+                })),
+              ]}
+              searchable={departments.length > 6}
+              onChange={(val) => {
+                setSelectedDept(val || null);
+              }}
+            />
           </div>
         )}
       </div>
@@ -484,7 +484,8 @@ export function CourseListPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (st.status === "initial" || st.status === "loading") return <Loader />;
+  if (st.status === "initial" || st.status === "loading")
+    return <CourseListPageSkeleton branchName={branchName} />;
 
   if (st.status === "failure")
     return (
@@ -908,7 +909,8 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (fst.status === "initial" || fst.status === "loading") return <Loader />;
+  if (fst.status === "initial" || fst.status === "loading")
+    return <FilesListPageSkeleton courseCode={courseCode} />;
 
   if (fst.status === "failure")
     return (

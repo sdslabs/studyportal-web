@@ -109,7 +109,19 @@ describe("ActivityPage UX and Feature Suite", () => {
 
     render(<ActivityPage />);
 
-    // Default tab is 'Pending'
+    // Default tab is 'All'
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("CS-401")).toBeInTheDocument();
+      expect(screen.getByText("EE-201")).toBeInTheDocument();
+      expect(screen.getByText("MA-101")).toBeInTheDocument();
+      expect(screen.getByText("CE-101")).toBeInTheDocument();
+      expect(screen.getByText("ME-301")).toBeInTheDocument();
+      expect(screen.getByText("PH-101")).toBeInTheDocument();
+    });
+
+    // Switch to 'Pending' tab
+    fireEvent.click(screen.getByRole("tab", { name: "Pending" }));
     await waitFor(() => {
       expect(screen.getByText("CS-401")).toBeInTheDocument();
       expect(screen.getByText("EE-201")).toBeInTheDocument();
@@ -133,17 +145,6 @@ describe("ActivityPage UX and Feature Suite", () => {
       expect(screen.getByText("PH-101")).toBeInTheDocument();
       expect(screen.queryByText("CS-401")).not.toBeInTheDocument();
       expect(screen.queryByText("MA-101")).not.toBeInTheDocument();
-    });
-
-    // Switch to 'All' tab
-    fireEvent.click(screen.getByRole("tab", { name: "All" }));
-    await waitFor(() => {
-      expect(screen.getByText("CS-401")).toBeInTheDocument();
-      expect(screen.getByText("EE-201")).toBeInTheDocument();
-      expect(screen.getByText("MA-101")).toBeInTheDocument();
-      expect(screen.getByText("CE-101")).toBeInTheDocument();
-      expect(screen.getByText("ME-301")).toBeInTheDocument();
-      expect(screen.getByText("PH-101")).toBeInTheDocument();
     });
   });
 

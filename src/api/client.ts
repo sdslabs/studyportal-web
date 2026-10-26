@@ -5,7 +5,17 @@
 /// cookie automatically on every request to the backend when
 /// `credentials: "include"` is set. No Authorization header is needed.
 
-export class ServerException extends Error {}
+export class ServerException extends Error {
+  status?: number;
+  errors?: Record<string, string[]>;
+
+  constructor(message: string, status?: number, errors?: Record<string, string[]>) {
+    super(message);
+    this.name = "ServerException";
+    this.status = status;
+    this.errors = errors;
+  }
+}
 export class StorageException extends Error {}
 
 export interface SPResponse {

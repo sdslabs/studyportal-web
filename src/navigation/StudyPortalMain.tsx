@@ -36,6 +36,7 @@ import {
 export type SPPage =
   | { type: "home" }
   | { type: "explore" }
+  | { type: "projects" }
   | { type: "profile" }
   | { type: "seeAllPinned" }
   | { type: "seeAllRecent" }
@@ -43,6 +44,8 @@ export type SPPage =
   | { type: "seeAllDownloaded" }
   | { type: "courseList"; branchId: string; branchName: string; branchColor?: string }
   | { type: "filesList"; courseCode: string }
+  | { type: "projectDetail"; projectId: string }
+  | { type: "sharedProject"; token: string }
   | { type: "upload" }
   | { type: "request" }
   | { type: "activity" };
@@ -50,7 +53,7 @@ export type SPPage =
 interface DestinationNavValue {
   push(page: SPPage): void;
   pop(): void;
-  /** Switch to a root destination tab by index (0=Home, 1=Explore, 2=Profile). */
+  /** Switch to a root destination tab by index (0=Home, 1=Explore, 2=Projects, 3=Profile). */
   switchTab(index: number, page?: SPPage): void;
 }
 
@@ -64,7 +67,7 @@ export function useDestinationNav(): DestinationNavValue {
   return v;
 }
 
-const ROOTS: SPPage[] = [{ type: "home" }, { type: "explore" }, { type: "profile" }];
+const ROOTS: SPPage[] = [{ type: "home" }, { type: "explore" }, { type: "projects" }, { type: "profile" }];
 
 const INITIAL_NAV: SPNavState = {
   currentIndex: 0,
@@ -176,9 +179,10 @@ export function StudyPortalMain({
       const prev = navRef.current;
       commit({
         ...prev,
-        stacks: prev.stacks.map((s, i) =>
-          i === prev.currentIndex ? [...s, page] : s,
-        ),
+        stacks: ROOTS.map((root, i) => {
+          const s = prev.stacks[i] ?? [root];
+          return i === prev.currentIndex ? [...s, page] : s;
+        }),
       });
     },
     [commit],
@@ -186,7 +190,8 @@ export function StudyPortalMain({
 
   const pop = useCallback(() => {
     const prev = navRef.current;
-    if (prev.stacks[prev.currentIndex].length <= 1) return;
+    const currentStack = prev.stacks[prev.currentIndex];
+    if (!currentStack || currentStack.length <= 1) return;
     commit({
       ...prev,
       stacks: prev.stacks.map((s, i) =>
@@ -200,7 +205,7 @@ export function StudyPortalMain({
       const prev = navRef.current;
       if (
         prev.currentIndex === value &&
-        prev.stacks[value].length === 1 &&
+        prev.stacks[value]?.length === 1 &&
         prev.rootStack.length === 0
       ) {
         return;
@@ -208,9 +213,13 @@ export function StudyPortalMain({
       commit({
         ...prev,
         currentIndex: value,
-        stacks: prev.stacks.map((s, i) =>
-          i === value ? (s.length === 1 ? s : [ROOTS[value]]) : s,
-        ),
+        stacks: ROOTS.map((root, i) => {
+          const s = prev.stacks[i];
+          if (i === value) {
+            return s && s.length === 1 && s[0]?.type === root.type ? s : [root];
+          }
+          return s && s.length > 0 && s[0]?.type === root.type ? s : [root];
+        }),
         rootStack: [],
       });
     },
@@ -225,9 +234,13 @@ export function StudyPortalMain({
         commit({
           ...prev,
           currentIndex: index,
-          stacks: prev.stacks.map((s, i) =>
-            i === index ? [ROOTS[index], page] : s,
-          ),
+          stacks: ROOTS.map((root, i) => {
+            const s = prev.stacks[i];
+            if (i === index) {
+              return [root, page];
+            }
+            return s && s.length > 0 && s[0]?.type === root.type ? s : [root];
+          }),
           rootStack: [],
         });
       } else {
@@ -235,9 +248,13 @@ export function StudyPortalMain({
         commit({
           ...prev,
           currentIndex: index,
-          stacks: prev.stacks.map((s, i) =>
-            i === index ? [ROOTS[index]] : s,
-          ),
+          stacks: ROOTS.map((root, i) => {
+            const s = prev.stacks[i];
+            if (i === index) {
+              return [root];
+            }
+            return s && s.length > 0 && s[0]?.type === root.type ? s : [root];
+          }),
           rootStack: [],
         });
       }
@@ -300,9 +317,17 @@ export function StudyPortalMain({
     );
   };
 
-  const stacksContent = stacks.map((stack, i) =>
-    destination(stack, String(i), i !== currentIndex),
-  );
+  // On web view (desktop/tablet rail), profile tab is disabled — switch to home
+  useEffect(() => {
+    if (hasSideNav(breakpoint) && nav.currentIndex === 3) {
+      onTap(0);
+    }
+  }, [breakpoint, nav.currentIndex, onTap]);
+
+  const stacksContent = stacks.map((stack, i) => {
+    if (hasSideNav(breakpoint) && i === 3) return null;
+    return destination(stack, String(i), i !== currentIndex);
+  });
 
   // A pushed route covers the whole window (top bar included); its back /
   // close buttons must pop THIS stack, not the destination beneath it.
@@ -318,7 +343,7 @@ export function StudyPortalMain({
   // from anywhere in the Flutter scaffold.
   if (!hasSideNav(breakpoint)) {
     // Phone layout: bottom tabs stay; pushed routes cover everything.
-    const currentStack = stacks[currentIndex];
+    const currentStack = stacks[currentIndex] ?? [ROOTS[currentIndex] ?? { type: "home" }];
     return withNav(
       <div className="sp-shell sp-mobile-shell">
         {currentStack.length > 1 ? (
@@ -335,7 +360,9 @@ export function StudyPortalMain({
     );
   }
 
-  const currentStack = stacks[currentIndex];
+  const currentStack = (hasSideNav(breakpoint) && currentIndex === 3)
+    ? stacks[0] ?? [ROOTS[0]]
+    : stacks[currentIndex] ?? [ROOTS[currentIndex] ?? { type: "home" }];
   const activePage: SPPage =
     rootStack.length > 0
       ? rootStack[rootStack.length - 1]

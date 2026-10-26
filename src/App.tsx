@@ -8,7 +8,7 @@ import {
   TabNavigator,
   type SPPage,
 } from "./navigation/StudyPortalMain";
-import { Loader } from "./components/Loader";
+import { HomePageSkeleton } from "./components/Loader";
 import { ConnectivityAwareFailureView } from "./components/ConnectivityAwareFailureView";
 import { GoogleAuthPage } from "./pages/GoogleAuthPage";
 import {
@@ -31,6 +31,11 @@ import {
   LogoutDialogContent,
 } from "./pages/ProfilePages";
 import {
+  ProjectsListPage,
+  ProjectDetailPage,
+  SharedProjectPage,
+} from "./pages/ProjectsPages";
+import {
   UIHostContext,
   type SuccessSpec,
   type UIHostValue,
@@ -38,6 +43,7 @@ import {
 import { ReportSheet } from "./components/ReportSheet";
 import { SPDialog, SuccessDialog } from "./components/SPDialog";
 import { PdfPreviewModal } from "./components/PdfPreviewModal";
+import { SaveToProjectModal } from "./components/SaveToProjectModal";
 
 function renderPage(page: SPPage) {
   switch (page.type) {
@@ -45,6 +51,12 @@ function renderPage(page: SPPage) {
       return <HomePage />;
     case "explore":
       return <ExplorePage />;
+    case "projects":
+      return <ProjectsListPage />;
+    case "projectDetail":
+      return <ProjectDetailPage projectId={page.projectId} />;
+    case "sharedProject":
+      return <SharedProjectPage token={page.token} />;
     case "profile":
       return <ProfilePage />;
     case "seeAllPinned":
@@ -95,7 +107,7 @@ function AuthGate() {
   }
 
   if (state.kind === "initial" || state.kind === "loading") {
-    return <Loader />;
+    return <HomePageSkeleton />;
   }
   if (state.kind === "error") {
     return (
@@ -126,6 +138,9 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
     import("./types").SPFile | null
   >(null);
   const [previewFile, setPreviewFile] = useState<
+    import("./types").SPFile | null
+  >(null);
+  const [saveToProjectFile, setSaveToProjectFile] = useState<
     import("./types").SPFile | null
   >(null);
   const [success, setSuccess] = useState<SuccessSpec | null>(null);
@@ -176,6 +191,7 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
   const host: UIHostValue = {
     openReportSheet: (file) => setReportFile(file),
     openPreview,
+    openSaveToProject: (file) => setSaveToProjectFile(file),
     showSuccess: (spec) => setSuccess(spec),
     showLogoutDialog: (onConfirm) => setLogoutConfirm(() => onConfirm),
   };
@@ -183,6 +199,12 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
   return (
     <UIHostContext.Provider value={host}>
       {children}
+      {saveToProjectFile != null && (
+        <SaveToProjectModal
+          file={saveToProjectFile}
+          onClose={() => setSaveToProjectFile(null)}
+        />
+      )}
       {previewFile != null && (
         <PdfPreviewModal
           file={previewFile}
@@ -217,8 +239,8 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
                 className="sp-text-btn"
                 onClick={() => {
                   setSuccess(null);
-                  // Switch to Profile tab (tab 2) and show Activity page with side nav intact
-                  TabNavigator.switchTab(2, { type: "activity" });
+                  // Switch to Profile tab (tab 3) and show Activity page with side nav intact
+                  TabNavigator.switchTab(3, { type: "activity" });
                 }}
               >
                 Check Status

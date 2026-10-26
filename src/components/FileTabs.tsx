@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { FileType, SPFile } from "../types";
 import type { Loadable } from "../store/store";
 import { FileTile } from "./FileTile";
+import { SPSelect } from "./SPSelect";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
 
 export const FILE_TYPE_TABS: { label: string; value: FileType }[] = [
@@ -95,7 +96,7 @@ export function FileScrollSection({
 }) {
   if (files.length === 0)
     return (
-      <div className="sp-file-scroll-section">
+      <div className="sp-file-scroll-section empty">
         <div className="sp-file-empty">{emptyMessage}</div>
       </div>
     );
@@ -201,31 +202,23 @@ export function FileTabs({
             </div>
 
             <div className="sp-file-year-dropdown-container">
-              <div className="sp-dept-select-wrapper">
-                <select
-                  id="sp-file-year-select"
-                  aria-label="Filter files by year"
-                  className={`sp-dept-select sp-file-year-select${selectedYear !== null ? " selected" : ""}`}
-                  value={selectedYear ?? ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSelectedYear(val === "" ? null : Number(val));
-                    e.currentTarget.blur();
-                  }}
-                >
-                  <option value="">All Years</option>
-                  {availableYears.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}
-                    </option>
-                  ))}
-                </select>
-                <span className="sp-dept-select-arrow" aria-hidden="true">
-                  <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M7 10l5 5 5-5z" />
-                  </svg>
-                </span>
-              </div>
+              <SPSelect
+                id="sp-file-year-select"
+                aria-label="Filter files by year"
+                variant="filter"
+                value={selectedYear !== null ? String(selectedYear) : ""}
+                placeholder="All Years"
+                options={[
+                  { value: "", label: "All Years" },
+                  ...availableYears.map((yr) => ({
+                    value: String(yr),
+                    label: String(yr),
+                  })),
+                ]}
+                onChange={(val) => {
+                  setSelectedYear(val === "" ? null : Number(val));
+                }}
+              />
             </div>
           </div>
 
