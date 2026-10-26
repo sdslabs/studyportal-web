@@ -8,7 +8,8 @@ import {
   TabNavigator,
   type SPPage,
 } from "./navigation/StudyPortalMain";
-import { HomePageSkeleton } from "./components/Loader";
+import { HomePageSkeleton, AuthPageSkeleton } from "./components/Loader";
+import { secureStore } from "./services/storage";
 import { ConnectivityAwareFailureView } from "./components/ConnectivityAwareFailureView";
 import { GoogleAuthPage } from "./pages/GoogleAuthPage";
 import {
@@ -107,7 +108,10 @@ function AuthGate() {
   }
 
   if (state.kind === "initial" || state.kind === "loading") {
-    return <HomePageSkeleton />;
+    // If the user has a cached session, they are returning to the app -> show HomePageSkeleton
+    // If the user has no cached session or is on/signing in through the auth page -> show AuthPageSkeleton
+    const hasCachedSession = secureStore.getUserData() != null;
+    return hasCachedSession ? <HomePageSkeleton /> : <AuthPageSkeleton />;
   }
   if (state.kind === "error") {
     return (
