@@ -20,8 +20,9 @@ import {
 } from "../components/ConnectivityAwareFailureView";
 import { ErrorOutlineIcon } from "../components/icons";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
+import { useSPSnackbar } from "../services/snackbar";
 import { PageHead } from "./HomePages";
-import { GlobalSearch } from "../components/nav/GlobalSearch";
+import { GlobalSearch, findCourseByCode } from "../components/nav/GlobalSearch";
 
 // ---------------------------------------------------------------------------
 // Explore
@@ -901,11 +902,31 @@ function FiltersSheet({
 export function FilesListPage({ courseCode }: { courseCode: string }) {
   const store = useStore();
   const nav = useDestinationNav();
+  const snackbar = useSPSnackbar();
+  const [pinBusy, setPinBusy] = useState(false);
+  const course = useLoadable(() => findCourseByCode(courseCode, store.getPins), courseCode);
+  const pinned = store.pins.status === "loaded" && store.pins.data.some(c => c.courseCode === courseCode);
+  const currentCourse = course.state.status === "loaded" ? course.state.data : null;
+  const pinAction = (
+    <button type="button" className="sp-outlined-btn" aria-pressed={pinned}
+      disabled={pinBusy || currentCourse == null || store.pins.status !== "loaded"}
+      onClick={async () => {
+        if (!currentCourse || pinBusy) return;
+        setPinBusy(true);
+        try {
+          const result = await store.togglePin(currentCourse.id, !pinned);
+          snackbar(result.ok ? (pinned ? "Course unpinned" : "Course pinned") : result.message);
+        } finally { setPinBusy(false); }
+      }}>
+      {pinned ? "Unpin course" : "Pin course"}
+    </button>
+  );
   const files = useLoadable(signal => remoteDataSource.fetchFiles(courseCode, signal), courseCode);
   const fst = files.state;
 
   useEffect(() => {
     void store.getBookmarks();
+    void store.getPins();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -915,7 +936,7 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
   if (fst.status === "failure")
     return (
       <>
-        <PageHead title={courseCode} />
+        <PageHead title={courseCode} action={pinAction} />
         <div className="sp-page" style={{ paddingTop: 0 }}>
           <ConnectivityAwareFailureView
             onRetry={() => void files.reload()}
@@ -943,7 +964,7 @@ export function FilesListPage({ courseCode }: { courseCode: string }) {
 
   return (
     <div className="sp-page">
-      <PageHead title={courseCode} />
+      <PageHead title={courseCode} action={pinAction} />
       <FileTabs
         screen={courseCode}
         allFiles={approvedFiles}

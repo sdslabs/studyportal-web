@@ -71,6 +71,11 @@ function loadCatalog(owner: unknown) {
   return catalogPromise;
 }
 
+export async function findCourseByCode(courseCode: string, owner: unknown): Promise<Course | null> {
+  const catalog = await loadCatalog(owner);
+  return catalog.courses.find(course => course.courseCode === courseCode) ?? null;
+}
+
 function highlight(text: string, q: string) {
   const idx = q === "" ? -1 : text.toLowerCase().indexOf(q);
   if (idx < 0) return text;

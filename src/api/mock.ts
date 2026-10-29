@@ -432,7 +432,7 @@ export const mockRemote = {
 
   async fetchRequests(): Promise<SPRequestItem[]> {
     const requests: SPRequestItem[] = ACTIVITIES.filter(
-      (a) => a.kind === "request" && a.status === "approved",
+      (a) => a.kind === "request" && ["pending", "approved"].includes(a.status),
     ).map((a) => ({
       id: a.id,
       courseCode: a.name,

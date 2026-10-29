@@ -323,10 +323,10 @@ describe("Auth Flow — signInWithGoogle sets correct redirect URI", () => {
   });
 });
 
-describe("fetchRequests — fetches unfulfilled approved requests for upload dropdown", () => {
+describe("fetchRequests — fetches unfulfilled requests for upload dropdown", () => {
   beforeEach(() => { vi.restoreAllMocks(); });
 
-  it("calls /api/all-requests?unfulfilled_only=true&status=approved and maps id, courseCode, description", async () => {
+  it("calls /api/all-requests?unfulfilled_only=true and maps id, courseCode, description", async () => {
     let requestedUrl = "";
     vi.spyOn(httpClient, "get").mockImplementationOnce(async (url) => {
       requestedUrl = url;
@@ -349,12 +349,38 @@ describe("fetchRequests — fetches unfulfilled approved requests for upload dro
     });
 
     const requests = await remoteDataSource.fetchRequests();
-    expect(requestedUrl).toContain("/api/all-requests?unfulfilled_only=true&status=approved");
+    expect(requestedUrl).toContain("/api/all-requests?unfulfilled_only=true");
     expect(requests).toHaveLength(1);
     expect(requests[0]).toEqual({
       id: VALID_UUID,
       courseCode: "CS-101",
       description: "Need lecture 1 slides",
     });
+  });
+});
+
+
+describe("Upload request eligibility", () => {
+  it("includes submitted pending requests and normalizes numeric IDs, excluding rejected or fulfilled requests", async () => {
+    vi.spyOn(httpClient, "get").mockResolvedValueOnce({
+      status: 200,
+      bodyText: JSON.stringify({ status: "received", data: [
+        { id: 1, course_code: "DEL-408", description: "New request", status: "pending" },
+        { id: 2, course_code: "DEL-408", description: "Approved request", status: "approved" },
+        { id: 3, course_code: "DEL-408", description: "Rejected", status: "rejected" },
+        { id: 4, course_code: "DEL-408", description: "Uploaded", status: "uploaded" },
+        { id: 5, course_code: "DEL-408", description: "Attached", status: "approved", file_storage: { id: 9 } },
+      ] }),
+    });
+    const requests = await remoteDataSource.fetchRequests();
+    expect(requests.map(r => r.id)).toEqual(["1", "2"]);
+  });
+});
+
+
+describe("Pin removal response compatibility", () => {
+  it("accepts the backend's 201 success response", async () => {
+    vi.spyOn(httpClient, "post").mockResolvedValueOnce({ status: 201, bodyText: "{}" });
+    await expect(remoteDataSource.removePin("course-408")).resolves.toBeUndefined();
   });
 });

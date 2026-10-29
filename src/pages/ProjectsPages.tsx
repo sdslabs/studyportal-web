@@ -1,3 +1,4 @@
+import { CreateProjectModal } from "../components/CreateProjectModal";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { SPProject, SPFile, FileType } from "../types";
 import { remoteDataSource } from "../api/remoteDataSource";
@@ -42,10 +43,7 @@ export function ProjectsListPage() {
   const { projects, getProjects, deleteProject } = store;
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [createName, setCreateName] = useState("");
-  const [createDesc, setCreateDesc] = useState("");
-  const [createErrors, setCreateErrors] = useState<Record<string, string[]> | null>(null);
-  const [creating, setCreating] = useState(false);
+
 
   const [editProject, setEditProject] = useState<SPProject | null>(null);
   const [editName, setEditName] = useState("");
@@ -67,34 +65,6 @@ export function ProjectsListPage() {
     window.addEventListener("project-updated", handleUpdate);
     return () => window.removeEventListener("project-updated", handleUpdate);
   }, [getProjects]);
-
-  async function handleCreateProject(e: React.FormEvent) {
-    e.preventDefault();
-    const name = sanitizeInput(createName);
-    const desc = sanitizeInput(createDesc, true);
-    if (!name || creating) return;
-
-    setCreating(true);
-    setCreateErrors(null);
-    const res = await store.createProject(name, desc || undefined);
-    setCreating(false);
-
-    if (res.ok) {
-      snackbar(`Project "${name}" created!`);
-      setCreateModalOpen(false);
-      setCreateName("");
-      setCreateDesc("");
-      setCreateErrors(null);
-      if (res.project) {
-        nav.push({ type: "projectDetail", projectId: res.project.id });
-      }
-    } else {
-      if (res.errors) {
-        setCreateErrors(res.errors);
-      }
-      snackbar(res.message || "Failed to create project");
-    }
-  }
 
   async function handleEditProject(e: React.FormEvent) {
     e.preventDefault();
@@ -190,85 +160,11 @@ export function ProjectsListPage() {
         )}
       </div>
 
-      {/* Create Project Modal */}
       {createModalOpen && (
-        <div className="sp-sheet-scrim sp-modal-scrim" onClick={() => setCreateModalOpen(false)}>
-          <div className="sp-dialog-box" onClick={(e) => e.stopPropagation()}>
-            <div className="sp-dialog-header">
-              <h3>Create New Project</h3>
-              <button
-                type="button"
-                className="sp-close-btn"
-                onClick={() => setCreateModalOpen(false)}
-                aria-label="Close"
-              >
-                &times;
-              </button>
-            </div>
-            <form onSubmit={(e) => void handleCreateProject(e)} className="sp-dialog-form">
-              <div className="sp-form-group">
-                <label htmlFor="create-project-name">Project Title *</label>
-                <input
-                  id="create-project-name"
-                  type="text"
-                  className="sp-input"
-                  placeholder="e.g. End Semester Prep, Eco Midterms"
-                  value={createName}
-                  onChange={(e) => {
-                    setCreateName(e.target.value);
-                    if (createErrors) setCreateErrors(null);
-                  }}
-                  maxLength={60}
-                  required
-                  autoFocus
-                />
-                {createErrors?.name && (
-                  <div className="sp-field-error">{createErrors.name.join(", ")}</div>
-                )}
-              </div>
-              <div className="sp-form-group">
-                <label htmlFor="create-project-desc">Description (Optional)</label>
-                <textarea
-                  id="create-project-desc"
-                  className="sp-input sp-textarea"
-                  placeholder="What is this collection for?"
-                  value={createDesc}
-                  onChange={(e) => {
-                    setCreateDesc(e.target.value);
-                    if (createErrors?.description) {
-                      setCreateErrors((prev) => prev ? { ...prev, description: [] } : null);
-                    }
-                  }}
-                  rows={3}
-                  maxLength={255}
-                />
-                {createErrors?.description && createErrors.description.length > 0 && (
-                  <div className="sp-field-error">{createErrors.description.join(", ")}</div>
-                )}
-              </div>
-              <div className="sp-dialog-actions">
-                <button
-                  type="button"
-                  className="sp-btn-secondary"
-                  onClick={() => {
-                    setCreateModalOpen(false);
-                    setCreateErrors(null);
-                  }}
-                  disabled={creating}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="sp-btn-primary"
-                  disabled={creating || !createName.trim()}
-                >
-                  {creating ? "Creating..." : "Create Project"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateProjectModal
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={project => nav.push({ type: "projectDetail", projectId: project.id })}
+        />
       )}
 
       {/* Edit Project Modal */}

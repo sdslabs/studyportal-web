@@ -248,28 +248,19 @@ describe("Curriculum Components UI & UX", () => {
     expect(chip).toHaveTextContent("PCC");
   });
 
-  it("enforces mandatory year not greater than current year on UploadPage", () => {
+  it("uses a year-only calendar on UploadPage and prevents choosing future years", () => {
     const currentYear = new Date().getFullYear();
     render(<UploadPage />);
-
-    const yearInput = screen.getByPlaceholderText(`Eg: ${currentYear}`);
-    expect(yearInput).toBeInTheDocument();
-    expect(yearInput).toHaveAttribute("min", "1990");
-    expect(yearInput).toHaveAttribute("max", String(currentYear));
-
-    // Submit button should be disabled when year is empty
-    fireEvent.change(yearInput, { target: { value: "" } });
-    const submitBtn = screen.getByRole("button", { name: "Submit" });
-    expect(submitBtn).toBeDisabled();
-
-    // Entering future year shows warning and keeps submit disabled
-    fireEvent.change(yearInput, { target: { value: String(currentYear + 1) } });
-    expect(screen.getByText(`Year cannot be in the future (maximum ${currentYear})`)).toBeInTheDocument();
-    expect(submitBtn).toBeDisabled();
-
-    // Entering valid year clears warning
-    fireEvent.change(yearInput, { target: { value: String(currentYear) } });
-    expect(screen.queryByText(`Year cannot be in the future (maximum ${currentYear})`)).not.toBeInTheDocument();
+    const yearInput = screen.getByRole("button", { name: "Material year" });
+    expect(yearInput).toHaveTextContent("Select year");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+    fireEvent.click(yearInput);
+    expect(screen.getByRole("dialog", { name: "Choose material year" })).toBeInTheDocument();
+    const future = screen.queryByRole("button", { name: String(currentYear + 1) });
+    if (future) expect(future).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: String(currentYear) }));
+    expect(yearInput).toHaveTextContent(String(currentYear));
+    expect(screen.queryByRole("dialog", { name: "Choose material year" })).not.toBeInTheDocument();
   });
 
   it("renders FileTabs with year filter dropdown and without number of files badge", () => {

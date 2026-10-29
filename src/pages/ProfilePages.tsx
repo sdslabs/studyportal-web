@@ -1,3 +1,4 @@
+import { YearPicker } from "../components/YearPicker";
 /// Ports of profile_page.dart (+ action_buttons.dart / profile_button.dart),
 /// upload_page.dart, request_page.dart and activity_page.dart.
 import { useEffect, useRef, useState } from "react";
@@ -355,7 +356,7 @@ function UploadPageInner() {
         )
       : [];
 
-  // Approved requests matching the selected course code — Select Request options.
+  // Unfulfilled pending and approved requests matching the selected course code — Select Request options.
   const pendingRequests =
     selectedCourse == null || rst.status !== "loaded"
       ? []
@@ -640,14 +641,11 @@ function UploadPageInner() {
                 <div className="sp-form-label">
                   Year <span style={{ color: "#ef4444" }}>*</span>
                 </div>
-                <input
-                  type="number"
-                  className="sp-input"
-                  placeholder={`Eg: ${currentYear}`}
+                <YearPicker
+                  value={year.slice(0, 4)}
+                  onChange={setYear}
                   min={1990}
                   max={currentYear}
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
                 />
                 {year.trim() !== "" && parseInt(year.trim(), 10) > currentYear && (
                   <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>

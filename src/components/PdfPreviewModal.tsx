@@ -26,7 +26,7 @@ function triggerDownload(blob: Blob, fileName: string) {
       } catch {}
     }, 1000);
   } catch (e) {
-    console.warn("triggerDownload execution note:", e);
+    throw e;
   }
 }
 
@@ -46,6 +46,7 @@ if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
 }
 
 interface PdfPreviewModalProps {
+  active?: boolean;
   file: SPFile;
   onClose: () => void;
 }
@@ -64,6 +65,7 @@ function PdfPageView({
   defaultDimensions,
   viewportRef,
   containerWidth,
+  fillWidth,
 }: {
   pdfDoc: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
@@ -72,6 +74,7 @@ function PdfPageView({
   defaultDimensions: { width: number; height: number } | null;
   viewportRef: React.RefObject<HTMLDivElement | null>;
   containerWidth: number;
+  fillWidth: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -121,7 +124,7 @@ function PdfPageView({
   const horizontalPadding = isMobile ? 12 : 48;
   const availableWidth = Math.max(260, (containerWidth || 860) - horizontalPadding);
   // Target width for 100% fit-to-width: caps at availableWidth, with a standard reading max of 920px
-  const targetFitWidth = Math.min(availableWidth, 920);
+  const targetFitWidth = fillWidth ? availableWidth : Math.min(availableWidth, 920);
   const baseFitScale = targetFitWidth / (unscaledW || 595);
   const effectiveScale = baseFitScale * scale;
 
@@ -157,7 +160,7 @@ function PdfPageView({
         // Compute exact fit-to-width scale for this page
         const isMobileView = (containerWidth || 860) <= 768;
         const pageAvailableWidth = Math.max(260, (containerWidth || 860) - (isMobileView ? 12 : 48));
-        const pageTargetFitWidth = Math.min(pageAvailableWidth, 920);
+        const pageTargetFitWidth = fillWidth ? pageAvailableWidth : Math.min(pageAvailableWidth, 920);
         const pageFitScale = pageTargetFitWidth / (unscaledVp.width || 595);
         const pageEffectiveScale = pageFitScale * scale;
 
@@ -206,7 +209,7 @@ function PdfPageView({
         renderTaskRef.current = null;
       }
     };
-  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth]);
+  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth, fillWidth]);
 
   return (
     <div
@@ -234,15 +237,57 @@ function PdfPageView({
   );
 }
 
-export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
+export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModalProps) {
   const store = useStore();
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
 
+  const [expanded, setExpanded] = useState(false);
+  const ownsFullscreen = useRef(false);
+  const toggleFullscreen = useCallback(async () => {
+    if (expanded) {
+      setExpanded(false);
+      const shouldExit = ownsFullscreen.current && document.fullscreenElement;
+      ownsFullscreen.current = false;
+      if (shouldExit) {
+        try { await document.exitFullscreen?.(); } catch { /* Viewport layout still restores. */ }
+      }
+      return;
+    }
+
+    setExpanded(true);
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      // Fullscreen the document so sibling dialogs remain available above the PDF.
+      ownsFullscreen.current = true;
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        ownsFullscreen.current = false;
+        // Keep the viewport-sized layout when native fullscreen is unavailable.
+      }
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    const changed = () => {
+      if (!document.fullscreenElement && ownsFullscreen.current) {
+        ownsFullscreen.current = false;
+        setExpanded(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (ownsFullscreen.current && document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    };
+  }, []);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [numPages, setNumPages] = useState(0);
   const [scale, setScale] = useState(1.0);
+  const [fitWidth, setFitWidth] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMsg, setLoadingMsg] = useState("Loading document...");
@@ -275,11 +320,11 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [isSavingAs, setIsSavingAs] = useState(false);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "error" | "info" = "success") => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     setInModalToast({ message, type });
     toastTimeoutRef.current = setTimeout(() => {
@@ -456,7 +501,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
           setLoadingMsg("Rendering PDF...");
           doc = await pdfjsLib.getDocument({
-            data: uint8,
+            data: uint8.slice(),
           }).promise;
           if (!active) return;
         }
@@ -538,6 +583,14 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   // Keyboard navigation & shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (!active) return;
+      if (e.key !== "Escape" && e.target instanceof HTMLElement &&
+          e.target.matches("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key === "Escape" && expanded) {
+        e.preventDefault();
+        void toggleFullscreen();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -561,7 +614,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, currentPage, scrollToPage]);
+  }, [onClose, currentPage, scrollToPage, active, expanded, toggleFullscreen]);
 
   // 1-Click Tracked download: saves to IndexedDB cache, tracks history, and triggers download
   const handleDownload = useCallback(async () => {
@@ -616,6 +669,8 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   // Save As handler: prompts user with native file picker to choose folder/name
   const handleSaveAs = useCallback(async () => {
     if (downloadProgress != null) return;
+    setInModalToast(null);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
 
     let fileHandle: any = null;
@@ -667,12 +722,13 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           await writable.close();
           savedDirectly = true;
         } catch (writeErr: any) {
+          if (writeErr?.name === "AbortError") return;
           console.warn("Direct file system write failed or restricted at target location, falling back to download:", writeErr);
           savedDirectly = false;
         }
       }
 
-      // If no file handle selected or direct write failed, fall back to browser download
+      // Browser download handoff cannot tell whether the user saves or cancels it.
       if (!savedDirectly) {
         const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" });
         triggerDownload(blob, fileName);
@@ -689,17 +745,20 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
         console.warn("Offline storage cache failed:", storageErr);
       }
 
-      try {
-        const user = await authDataSource.getCurrentUser().catch(() => null);
-        if (user?.id) {
-          await fileHistory.add(user.id, "downloads", file);
-          void store.getDownloads();
+      if (savedDirectly) {
+        try {
+          const user = await authDataSource.getCurrentUser().catch(() => null);
+          if (user?.id) {
+            await fileHistory.add(user.id, "downloads", file);
+            void store.getDownloads();
+          }
+        } catch {
+          // History recording is best-effort after a confirmed filesystem write.
         }
-      } catch {
-        // history recording is best-effort
+        showToast(`Saved "${file.name}" successfully!`, "success");
+      } else {
+        showToast("Download requested. Complete or cancel it in your browser.", "info");
       }
-
-      showToast(`Saved "${file.name}" successfully!`, "success");
     } catch (e) {
       console.warn("Save As failed:", e);
       showToast("Unable to save file. Please try again.", "error");
@@ -718,7 +777,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
   return (
     <div
-      className="sp-pdf-preview-backdrop"
+      className={`sp-pdf-preview-backdrop${expanded ? " sp-pdf-expanded" : ""}`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -730,6 +789,14 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           <div className="sp-pdf-header-title" title={headerTitle}>
             {headerTitle}
           </div>
+          <div className="sp-pdf-header-actions">
+            <button type="button" className="sp-pdf-fullscreen-btn" onClick={() => void toggleFullscreen()}
+              aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} aria-pressed={expanded}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />
+              </svg>
+              <span>{expanded ? "Exit fullscreen" : "Fullscreen"}</span>
+            </button>
           <button
             className="sp-pdf-close-btn"
             onClick={onClose}
@@ -751,6 +818,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
+          </div>
         </header>
 
         {/* 2. Secondary Toolbar matching user screenshot */}
@@ -801,6 +869,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
             <span className="sp-pdf-tool-divider" />
 
+
             {/* Rotate clockwise */}
             <button
               className="sp-pdf-tool-btn"
@@ -842,12 +911,12 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
             <button
               className="sp-pdf-tool-btn"
-              onClick={() => setScale(1.0)}
-              title="Fit to Width (100%)"
+              onClick={() => { setScale(1.0); setFitWidth(true); }}
+              title="Fit page to available width"
               aria-label="Fit to width"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                <path d="M4 5v14M20 5v14M5 12h14m-4-4 4 4-4 4M9 8l-4 4 4 4" />
               </svg>
             </button>
           </div>
@@ -1001,6 +1070,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
                   defaultDimensions={defaultPageDimensions}
                   viewportRef={viewportRef}
                   containerWidth={containerWidth}
+                  fillWidth={expanded || fitWidth}
                 />
               ))}
             </div>
@@ -1016,6 +1086,10 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
             {inModalToast.type === "success" ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38c84b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : inModalToast.type === "info" ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" /><path d="M12 11v6m0-10v1" />
               </svg>
             ) : (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

@@ -175,10 +175,18 @@ a {
    ============================================================ */
 
 .sp-shell {
+  --sp-sidebar-width: 76px;
+  --sp-content-gutter: 36px;
   height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--sp-off-white);
+}
+.sp-shell:has(.sp-side-nav.expanded) {
+  --sp-sidebar-width: 228px;
+}
+@media (max-width: 1079px) {
+  .sp-shell { --sp-content-gutter: 24px; }
 }
 .sp-shell-row {
   flex: 1;
@@ -209,16 +217,8 @@ a {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-}
-@media (min-width: 1080px) {
-  .sp-topbar-brand-area {
-    width: 204px; /* 24px left padding + 204px = 228px: search bar starts right after expanded side panel */
-  }
-}
-@media (min-width: 720px) and (max-width: 1079px) {
-  .sp-topbar-brand-area {
-    width: 160px;
-  }
+  /* Match the centered content's left edge, leaving room for the brand on narrow screens. */
+  width: max(180px, calc(var(--sp-sidebar-width) + max(0px, (100vw - var(--sp-sidebar-width) - 1232px) / 2) + var(--sp-content-gutter) - 44px));
 }
 .sp-brand {
   display: inline-flex;
@@ -239,9 +239,10 @@ a {
   white-space: nowrap;
 }
 .sp-topbar-search {
-  flex: 1;
+  flex: 0 1 620px;
   max-width: 620px;
   min-width: 120px;
+  margin-left: 0;
 }
 .sp-topbar-actions {
   margin-left: auto;
@@ -593,6 +594,26 @@ button.sp-account-head-btn:hover {
 .sp-side-nav.expanded {
   width: 228px;
 }
+.sp-side-toggle-row { display: flex; justify-content: flex-end; padding: 0 12px 8px; flex-shrink: 0; }
+.sp-sidebar-toggle {
+  display: flex; align-items: center; padding: 10px;
+  border-radius: 10px; color: var(--sp-grey); justify-content: center;
+}
+.sp-sidebar-toggle:hover { background: var(--sp-off-white); }
+.sp-side-tile-pad { flex-shrink: 0; }
+.sp-sidebar-account {
+  margin-top: auto; padding: 16px 12px; flex-shrink: 0;
+  border-top: 1px solid var(--sp-stroke-grey);
+}
+.sp-sidebar-account-trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0;
+  border-radius: 10px; color: var(--sp-royal-blue); text-align: left;
+}
+.sp-sidebar-account-trigger:hover { background: var(--sp-off-white); }
+.sp-sidebar-account-trigger .sp-avatar-btn { flex-shrink: 0; }
+.sp-sidebar-account-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.sp-side-nav:not(.expanded) .sp-sidebar-account-trigger { justify-content: center; }
+.sp-sidebar-account-menu { right: auto; max-height: calc(100dvh - 24px); overflow-y: auto; }
 .sp-side-section {
   height: 8px;
   flex-shrink: 0;
@@ -3447,15 +3468,12 @@ body.sp-dark .sp-dept-select {
   font-weight: 500;
   color: var(--sp-hint-grey);
 }
-.sp-section-foot-action {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
-}
 .sp-see-all-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--sp-royal-blue);
@@ -4675,20 +4693,15 @@ body.sp-dark .sp-activity-submitted-by .submitter {
     min-height: 172px !important;
     height: auto;
   }
-  /* On mobile, all home dashboard sections share the same height constraint (min-height: 282px) */
+  /* On mobile, all home dashboard sections share the same height constraint (min-height: 250px) */
   .sp-pinned-section-box,
   .sp-projects-home-section,
   .sp-home-file-section {
-    min-height: 282px !important;
+    min-height: 250px !important;
     height: auto;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
-  }
-  .sp-pinned-section-box .sp-section-foot-action,
-  .sp-projects-home-section .sp-section-foot-action,
-  .sp-home-file-section .sp-section-foot-action {
-    margin-top: auto !important;
   }
   .sp-home-file-section .sp-file-section-body {
     flex: 1;
@@ -5882,6 +5895,11 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+}
+.sp-section-header-row .sp-section-header {
+  width: auto;
+  min-width: 0;
 }
 .sp-section-quick-add {
   background: transparent;
@@ -5900,15 +5918,10 @@ body.sp-dark .sp-activity-submitted-by .submitter {
 .sp-pinned-section-box,
 .sp-projects-home-section,
 .sp-home-file-section {
-  min-height: 282px;
+  min-height: 250px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-}
-.sp-pinned-section-box .sp-section-foot-action,
-.sp-projects-home-section .sp-section-foot-action,
-.sp-home-file-section .sp-section-foot-action {
-  margin-top: auto;
 }
 .sp-pinned-section-box .sp-pinned-empty {
   flex: 1;
@@ -6510,3 +6523,39 @@ body.sp-dark .sp-btn-secondary:hover:not(:disabled) {
 
 
 
+
+/* A project picker opened from a preview stays above the viewer. */
+.sp-save-to-project-scrim { z-index: 10600; }
+.sp-pdf-preview-backdrop.sp-pdf-expanded { padding: 0; }
+.sp-pdf-expanded .sp-pdf-preview-dialog {
+  width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0;
+}
+.sp-field-help { font-size: 12px; color: var(--sp-font-grey, #646675); margin: 6px 0 0; }
+
+.sp-pdf-header-title { flex: 1; min-width: 0; }
+.sp-pdf-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sp-pdf-fullscreen-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px;
+  color: inherit; font: inherit; font-size: 12px; cursor: pointer;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 6px;
+}
+.sp-pdf-fullscreen-btn:hover { background: rgba(255,255,255,.2); }
+
+.sp-year-picker { position: relative; }
+.sp-year-trigger { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.sp-year-calendar {
+  position: fixed; z-index: 1100;
+  max-height: calc(100dvh - 24px); overflow-y: auto; padding: 12px; border-radius: 12px;
+  border: 1px solid var(--sp-stroke-grey); background: var(--sp-surface, white);
+  box-shadow: var(--sp-shadow-lg); color: var(--sp-body-text, #263053);
+}
+.sp-year-calendar-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sp-year-calendar-heading button, .sp-year-grid button {
+  border: 0; border-radius: 6px; padding: 10px; background: transparent;
+  color: inherit; font: inherit; cursor: pointer;
+}
+.sp-year-calendar-heading button { font-size: 22px; padding: 0 10px; }
+.sp-year-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.sp-year-grid button:hover:not(:disabled) { background: var(--sp-off-white, #f0f1f5); }
+.sp-year-grid button[aria-pressed=true] { background: var(--sp-royal-blue); color: white; }
+.sp-year-calendar button:disabled { opacity: .35; cursor: default; }

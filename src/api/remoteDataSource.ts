@@ -335,8 +335,8 @@ export const remoteDataSource = {
       JSON.stringify({ course_id: courseId }),
       true,
     );
-    // 200 on success, 404 if not pinned — both are acceptable to the caller
-    checkStatus(res, [200, 404], "Failed to remove pin");
+    // Deployed backend versions return 200/201/204; an absent pin is also harmless.
+    checkStatus(res, [200, 201, 204, 404], "Failed to remove pin");
   },
 
   async addBookmark(fileId: string): Promise<void> {
@@ -745,7 +745,7 @@ export const remoteDataSource = {
     if (MOCK_BACKEND) return mockRemote.fetchRequests();
     const res = await transport(
       "GET",
-      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true&status=approved`,
+      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
       undefined,
       true,
       signal,
@@ -758,15 +758,19 @@ export const remoteDataSource = {
       );
     }
     const dataList = (responseData["data"] ?? []) as Array<{
-      id: string;
+      id: string | number;
       course_code: string;
       description: string;
+      status?: string;
+      file_storage?: unknown;
     }>;
-    return dataList.map((item) => ({
-      id: item.id,
-      courseCode: item.course_code,
-      description: item.description,
-    }));
+    return dataList
+      .filter(item => (!item.status || ["pending", "approved"].includes(item.status)) && item.file_storage == null)
+      .map(item => ({
+        id: String(item.id),
+        courseCode: item.course_code,
+        description: item.description,
+      }));
   },
 
   async getActivities(signal?: AbortSignal): Promise<SPActivity[]> {

@@ -35,6 +35,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(
 function mockData() {
   vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue(profile);
   vi.spyOn(remoteDataSource, "fetchPins").mockResolvedValue([]);
+  vi.spyOn(remoteDataSource, "fetchProjects").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchBookmarks").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchRecentFiles").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchDownloads").mockResolvedValue([]);
