@@ -149,6 +149,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: MOCK_USER.name,
     isSelf: true,
     kind: "upload",
+    createdAt: "2026-10-28T14:30:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000901",
@@ -159,6 +160,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: MOCK_USER.name,
     isSelf: true,
     kind: "request",
+    createdAt: "2026-10-27T10:15:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000902",
@@ -169,6 +171,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: "Priya Patel",
     isSelf: false,
     kind: "upload",
+    createdAt: "2026-10-26T09:00:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000903",
@@ -179,6 +182,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: "Rohan Gupta",
     isSelf: false,
     kind: "request",
+    createdAt: "2026-10-25T16:45:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000904",
@@ -189,6 +193,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: MOCK_USER.name,
     isSelf: true,
     kind: "report",
+    createdAt: "2026-10-24T11:20:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000905",
@@ -199,6 +204,7 @@ const ACTIVITIES: SPActivity[] = [
     userName: "Ananya Sen",
     isSelf: false,
     kind: "report",
+    createdAt: "2026-10-23T13:10:00Z",
   },
   {
     id: "00000000-0000-4000-8000-000000000906",
@@ -209,6 +215,62 @@ const ACTIVITIES: SPActivity[] = [
     userName: "Karan Verma",
     isSelf: false,
     kind: "upload",
+    createdAt: "2026-10-22T08:00:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000907",
+    name: "EC-202",
+    type: "notes",
+    description: "Analog Circuits Op-Amp tutorial & lab manual with circuit diagrams",
+    status: "approved",
+    userName: "Amit Kumar",
+    isSelf: false,
+    kind: "upload",
+    createdAt: "2026-10-21T15:00:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000908",
+    name: "CS-302",
+    type: "pyq",
+    description: "Database Management Systems mid-sem 2023 question paper",
+    status: "pending",
+    userName: MOCK_USER.name,
+    isSelf: true,
+    kind: "request",
+    createdAt: "2026-10-20T12:00:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000909",
+    name: "ME-102",
+    type: "book",
+    description: "Engineering Drawing presentation slides and projection problem sheets",
+    status: "approved",
+    userName: MOCK_USER.name,
+    isSelf: true,
+    kind: "upload",
+    createdAt: "2026-10-19T10:30:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000910",
+    name: "MA-102",
+    type: "tutorial",
+    description: "Multi-variable calculus problem sets with full worked solutions",
+    status: "rejected",
+    userName: "Vikram Malhotra",
+    isSelf: false,
+    kind: "request",
+    createdAt: "2026-10-18T09:15:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000911",
+    name: "CH-101",
+    type: "notes",
+    description: "Environmental Studies unit-wise summary notes for end-sem preparation",
+    status: "approved",
+    userName: "Sneha Reddy",
+    isSelf: false,
+    kind: "upload",
+    createdAt: "2026-10-17T14:00:00Z",
   },
 ];
 
@@ -408,6 +470,7 @@ export const mockRemote = {
         userName: MOCK_USER.name,
         userEmail: MOCK_USER.email,
         kind: "upload",
+        createdAt: new Date().toISOString(),
       });
       pendingUpload = null;
     }
@@ -425,6 +488,7 @@ export const mockRemote = {
       userName: MOCK_USER.name,
       userEmail: MOCK_USER.email,
       kind: "request",
+      createdAt: new Date().toISOString(),
     });
     await delay(undefined);
     return "received";
@@ -432,7 +496,7 @@ export const mockRemote = {
 
   async fetchRequests(): Promise<SPRequestItem[]> {
     const requests: SPRequestItem[] = ACTIVITIES.filter(
-      (a) => a.kind === "request" && ["pending", "approved"].includes(a.status),
+      (a) => a.kind === "request" && a.status === "approved",
     ).map((a) => ({
       id: a.id,
       courseCode: a.name,
@@ -460,6 +524,7 @@ export const mockRemote = {
       userName: MOCK_USER.name,
       userEmail: MOCK_USER.email,
       kind: "report",
+      createdAt: new Date().toISOString(),
     });
     await delay(undefined);
     return { reported: request.fileId, types: request.types.length };

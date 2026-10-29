@@ -478,7 +478,12 @@ export function ProjectsHomeSection({
         </div>
       )}
 
-      {createModalOpen && <CreateProjectModal onClose={() => setCreateModalOpen(false)} />}
+      {createModalOpen && (
+        <CreateProjectModal
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={(project) => nav.push({ type: "projectDetail", projectId: project.id })}
+        />
+      )}
 
       {/* Share Modal */}
       {shareProject && (

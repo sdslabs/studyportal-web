@@ -284,7 +284,7 @@ export function ProjectFilesSection({
 }) {
   const nav = useDestinationNav();
   const [query, setQuery] = useState("");
-  const [selectedTypes, setSelectedTypes] = useState<Set<FileType>>(new Set());
+  const [selectedType, setSelectedType] = useState<FileType | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
 
   // Unique courses represented in this project
@@ -297,7 +297,7 @@ export function ProjectFilesSection({
     return Array.from(set).sort();
   }, [files]);
 
-  // Filtered files based on search query, multi-select types, and course dropdown
+  // Filtered files based on search query, single-select type, and course dropdown
   const filteredFiles = useMemo(() => {
     const q = query.trim().toLowerCase();
     return files.filter((f) => {
@@ -309,8 +309,8 @@ export function ProjectFilesSection({
         if (!matchesName && !matchesCourse && !matchesDesc) return false;
       }
 
-      // Multi-select file type check (empty set = All types)
-      if (selectedTypes.size > 0 && !selectedTypes.has(f.type)) {
+      // Single-select file type check (null = All types)
+      if (selectedType !== null && f.type !== selectedType) {
         return false;
       }
 
@@ -322,19 +322,7 @@ export function ProjectFilesSection({
 
       return true;
     });
-  }, [files, query, selectedTypes, selectedCourse]);
-
-  function handleToggleType(type: FileType) {
-    setSelectedTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
+  }, [files, query, selectedType, selectedCourse]);
 
   return (
     <div className="sp-project-files-container">
@@ -361,26 +349,26 @@ export function ProjectFilesSection({
         )}
       </div>
 
-      {/* Filter Tabs Bar (Multi-select Types Chips + Course Dropdown) */}
+      {/* Filter Tabs Bar (Single-select Type Chips + Course Dropdown) */}
       <div className="sp-filter-tabs-bar sp-project-filter-bar">
-        {/* Scrollable Type Chips with Multi-Select */}
+        {/* Scrollable Type Chips with Single-Select */}
         <div className="sp-filter-tabs-scroll" role="tablist" aria-label="Filter by file type">
           <button
             type="button"
-            className={`sp-chip${selectedTypes.size === 0 ? " selected" : ""}`}
-            onClick={() => setSelectedTypes(new Set())}
-            aria-pressed={selectedTypes.size === 0}
+            className={`sp-chip${selectedType === null ? " selected" : ""}`}
+            onClick={() => setSelectedType(null)}
+            aria-pressed={selectedType === null}
           >
             All
           </button>
           {PROJECT_FILE_TYPE_OPTIONS.map((opt) => {
-            const isSelected = selectedTypes.has(opt.value);
+            const isSelected = selectedType === opt.value;
             return (
               <button
                 key={opt.value}
                 type="button"
                 className={`sp-chip${isSelected ? " selected" : ""}`}
-                onClick={() => handleToggleType(opt.value)}
+                onClick={() => setSelectedType(opt.value)}
                 aria-pressed={isSelected}
               >
                 {opt.label}

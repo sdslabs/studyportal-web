@@ -215,7 +215,7 @@ describe("Projects Feature", () => {
       expect(mockPush).not.toHaveBeenCalled();
     });
 
-    it("creates a project from Home and refreshes its collection without navigating away", async () => {
+    it("creates a project from Home and refreshes its collection and navigates to it", async () => {
       vi.spyOn(authDataSource, "checkAuth").mockResolvedValue("mock-token");
       vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue({
         id: "u1", name: "Test User", email: "test@example.com", googleId: "test", avatar: "", isAdmin: false,
@@ -229,7 +229,7 @@ describe("Projects Feature", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(create).toHaveBeenCalledWith(dummyProject.name, undefined);
       expect(await screen.findByText(dummyProject.name)).toBeInTheDocument();
-      expect(mockPush).not.toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith({ type: "projectDetail", projectId: dummyProject.id });
     });
 
     it("renders See all in ProjectsHomeSection and navigates to projects", async () => {
@@ -504,11 +504,11 @@ describe("Projects Feature", () => {
       expect(screen.queryByText("Microeconomics Tutorial 1")).not.toBeInTheDocument();
       expect(screen.queryByText("2023 EndSem Exam Paper")).not.toBeInTheDocument();
 
-      // 2. Multi-select: toggle TUTs chip while Notes is active
+      // 2. Single-select: selecting TUTs chip switches filter to TUTs only
       const tutsChip = screen.getByRole("button", { name: "TUTs" });
       fireEvent.click(tutsChip);
 
-      expect(screen.getByText("Macroeconomics Notes Chapter 4")).toBeInTheDocument();
+      expect(screen.queryByText("Macroeconomics Notes Chapter 4")).not.toBeInTheDocument();
       expect(screen.getByText("Microeconomics Tutorial 1")).toBeInTheDocument();
       expect(screen.queryByText("2023 EndSem Exam Paper")).not.toBeInTheDocument();
 

@@ -248,5 +248,55 @@ describe("ActivityPage UX and Feature Suite", () => {
     // No modal cross / close button
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
   });
+
+  it("sorts activities chronologically with latest first", async () => {
+    const timeActivities: SPActivity[] = [
+      {
+        id: "old-1",
+        name: "Older Activity",
+        type: "notes",
+        description: "Submitted 2 days ago",
+        status: "pending",
+        isSelf: true,
+        userName: "You",
+        kind: "upload",
+        createdAt: "2026-10-20T10:00:00Z",
+      },
+      {
+        id: "new-1",
+        name: "Latest Activity",
+        type: "notes",
+        description: "Submitted 1 hour ago",
+        status: "pending",
+        isSelf: true,
+        userName: "You",
+        kind: "upload",
+        createdAt: "2026-10-22T10:00:00Z",
+      },
+      {
+        id: "mid-1",
+        name: "Middle Activity",
+        type: "notes",
+        description: "Submitted yesterday",
+        status: "pending",
+        isSelf: true,
+        userName: "You",
+        kind: "upload",
+        createdAt: "2026-10-21T10:00:00Z",
+      },
+    ];
+
+    vi.spyOn(remoteDataSource, "getActivities").mockResolvedValue(timeActivities);
+    const { container } = render(<ActivityPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Latest Activity")).toBeInTheDocument();
+    });
+
+    const cardNames = Array.from(container.querySelectorAll(".sp-activity-card .name")).map(
+      (el) => el.textContent,
+    );
+    expect(cardNames).toEqual(["Latest Activity", "Middle Activity", "Older Activity"]);
+  });
 });
 

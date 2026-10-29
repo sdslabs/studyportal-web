@@ -13,7 +13,7 @@ export function AccountMenu({ showLabels }: { showLabels: boolean }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const [position, setPosition] = useState({ top: 0, left: 12, width: 264 });
+  const [position, setPosition] = useState({ top: 0, left: 12, width: 204 });
 
   // The avatar needs the signed-in user; fetch once if not loaded yet.
   useEffect(() => {
@@ -64,10 +64,15 @@ export function AccountMenu({ showLabels }: { showLabels: boolean }) {
     const place = () => {
       if (!triggerRef.current) return;
       const rect = triggerRef.current.getBoundingClientRect();
-      const width = Math.min(264, window.innerWidth - 24);
+      const sidebarWidth = anchorRef.current?.getBoundingClientRect().width ?? 228;
+      // When the sidebar is open, contain the popup within the sidebar width.
+      const width = showLabels
+        ? Math.min(rect.width > 0 ? rect.width : sidebarWidth - 24, sidebarWidth - 16)
+        : Math.min(220, window.innerWidth - 24);
       const height = menuRef.current?.offsetHeight || 170;
-      setPosition({ width,
-        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+      setPosition({
+        width,
+        left: showLabels ? rect.left : Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
         top: Math.max(12, Math.min(rect.top - height - 8, window.innerHeight - height - 12)),
       });
     };

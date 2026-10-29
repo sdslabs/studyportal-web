@@ -159,16 +159,6 @@ export function SPSideNav({
       className={`sp-side-nav${showLabels ? " expanded" : ""}`}
       aria-label="Primary"
     >
-      <div className="sp-side-toggle-row">
-        <button type="button" className="sp-sidebar-toggle" onClick={() => setExpandedOverride(!showLabels)}
-          aria-label={showLabels ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showLabels}
-          aria-controls="sp-sidebar" title={showLabels ? "Collapse sidebar" : "Expand sidebar"}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
-            <path d={showLabels ? "m16 9-3 3 3 3" : "m13 9 3 3-3 3"} />
-          </svg>
-        </button>
-      </div>
       {WEB_DESTINATIONS.map((d, i) => {
         const isSelected =
           (i === 0 && activeKey === "home") ||
@@ -187,7 +177,9 @@ export function SPSideNav({
       })}
 
       <div className="sp-side-divider" />
-      {showLabels && <div className="sp-side-heading">Contribute</div>}
+      <div className={`sp-side-heading${showLabels ? " visible" : ""}`} aria-hidden={!showLabels}>
+        Contribute
+      </div>
       {CONTRIBUTE_ACTIONS.map((c) => {
         const isSelected = activeKey === c.page.type;
         return (
@@ -204,6 +196,16 @@ export function SPSideNav({
           />
         );
       })}
+      <div className="sp-side-toggle-row">
+        <button type="button" className="sp-sidebar-toggle" onClick={() => setExpandedOverride(!showLabels)}
+          aria-label={showLabels ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showLabels}
+          aria-controls="sp-sidebar" title={showLabels ? "Collapse sidebar" : "Expand sidebar"}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
+            <path d={showLabels ? "m16 9-3 3 3 3" : "m13 9 3 3-3 3"} />
+          </svg>
+        </button>
+      </div>
       <AccountMenu showLabels={showLabels} />
     </nav>
   );

@@ -745,7 +745,7 @@ export const remoteDataSource = {
     if (MOCK_BACKEND) return mockRemote.fetchRequests();
     const res = await transport(
       "GET",
-      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true`,
+      `${BACKEND_URL}/api/all-requests?unfulfilled_only=true&status=approved`,
       undefined,
       true,
       signal,
@@ -765,7 +765,7 @@ export const remoteDataSource = {
       file_storage?: unknown;
     }>;
     return dataList
-      .filter(item => (!item.status || ["pending", "approved"].includes(item.status)) && item.file_storage == null)
+      .filter(item => (!item.status || item.status === "approved") && item.file_storage == null)
       .map(item => ({
         id: String(item.id),
         courseCode: item.course_code,

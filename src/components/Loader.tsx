@@ -220,7 +220,7 @@ export function FilesListPageSkeleton({ courseCode }: { courseCode?: string }) {
         <div className="sp-bone" style={{ width: 100, height: 36, borderRadius: 8, flexShrink: 0 }} />
       </div>
 
-      <div className="sp-file-scroll-section" style={{ minHeight: 282 }}>
+      <div className="sp-file-scroll-section" style={{ minHeight: 250 }}>
         <div className="sp-file-grid cols-2">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="sp-file-item-wrap">
@@ -262,7 +262,7 @@ export function SeeAllFilesSkeleton({ title, subtitle }: { title: string; subtit
         <div className="sp-bone" style={{ width: 100, height: 36, borderRadius: 8, flexShrink: 0 }} />
       </div>
 
-      <div className="sp-file-scroll-section" style={{ minHeight: 282 }}>
+      <div className="sp-file-scroll-section" style={{ minHeight: 250 }}>
         <div className="sp-file-grid cols-2">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="sp-file-item-wrap">
@@ -388,7 +388,7 @@ export function ProjectDetailPageSkeleton() {
           <div className="sp-bone" style={{ width: 120, height: 36, borderRadius: 8 }} />
         </div>
 
-        <div className="sp-file-scroll-section" style={{ minHeight: 282 }}>
+        <div className="sp-file-scroll-section" style={{ minHeight: 250 }}>
           <div className="sp-file-grid cols-2">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="sp-file-item-wrap">
@@ -415,7 +415,7 @@ export function SharedProjectPageSkeleton() {
         </div>
       </div>
 
-      <div className="sp-file-scroll-section" style={{ minHeight: 282 }}>
+      <div className="sp-file-scroll-section" style={{ minHeight: 250 }}>
         <div className="sp-file-grid cols-2">
           {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="sp-file-item-wrap">

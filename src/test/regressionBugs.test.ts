@@ -361,11 +361,11 @@ describe("fetchRequests — fetches unfulfilled requests for upload dropdown", (
 
 
 describe("Upload request eligibility", () => {
-  it("includes submitted pending requests and normalizes numeric IDs, excluding rejected or fulfilled requests", async () => {
+  it("includes approved unfulfilled requests and normalizes numeric IDs, excluding pending, rejected, or fulfilled requests", async () => {
     vi.spyOn(httpClient, "get").mockResolvedValueOnce({
       status: 200,
       bodyText: JSON.stringify({ status: "received", data: [
-        { id: 1, course_code: "DEL-408", description: "New request", status: "pending" },
+        { id: 1, course_code: "DEL-408", description: "Pending request", status: "pending" },
         { id: 2, course_code: "DEL-408", description: "Approved request", status: "approved" },
         { id: 3, course_code: "DEL-408", description: "Rejected", status: "rejected" },
         { id: 4, course_code: "DEL-408", description: "Uploaded", status: "uploaded" },
@@ -373,7 +373,7 @@ describe("Upload request eligibility", () => {
       ] }),
     });
     const requests = await remoteDataSource.fetchRequests();
-    expect(requests.map(r => r.id)).toEqual(["1", "2"]);
+    expect(requests.map(r => r.id)).toEqual(["2"]);
   });
 });
 

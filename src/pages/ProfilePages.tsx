@@ -927,9 +927,17 @@ export function ActivityPage() {
 
   const filtered = scoped
     .filter((e) => (filter === "all" ? true : e.status.toLowerCase() === filter))
-    .sort((a, b) =>
-      (a?.name?.toLowerCase() ?? "").localeCompare(b?.name?.toLowerCase() ?? ""),
-    );
+    .sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeA !== timeB) return timeB - timeA;
+      const numA = Number(a.id);
+      const numB = Number(b.id);
+      if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+        return numB - numA;
+      }
+      return (a?.name?.toLowerCase() ?? "").localeCompare(b?.name?.toLowerCase() ?? "");
+    });
 
   return (
     <div className="sp-page">

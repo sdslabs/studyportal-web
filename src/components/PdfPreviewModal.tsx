@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { SPFile } from "../types";
 import { offlineStorage } from "../services/offlineStorage";
 import { fileHistory } from "../services/fileHistory";
@@ -20,11 +22,12 @@ function triggerDownload(blob: Blob, fileName: string) {
     document.body.appendChild(a);
     a.click();
     a.remove();
+    // Allow the browser download manager ample time to finish reading the blob
     setTimeout(() => {
       try {
         URL.revokeObjectURL(objectUrl);
       } catch {}
-    }, 1000);
+    }, 60000);
   } catch (e) {
     throw e;
   }
@@ -242,7 +245,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
 
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(() => typeof window !== "undefined" && window.innerWidth <= 768);
   const ownsFullscreen = useRef(false);
   const toggleFullscreen = useCallback(async () => {
     if (expanded) {
@@ -381,8 +384,29 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
   }, [file.id, modalLiked, modalLikesCount, store, showToast]);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollRef = useRef<{ scrollLeft: number; scrollTop: number } | null>(null);
+  const [pinchZoomDisplay, setPinchZoomDisplay] = useState<number | null>(null);
+  const pinchZoomTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scaleRef = useRef(scale);
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const cachedBytesRef = useRef<Uint8Array | null>(null);
+  const isReadyRef = useRef(false);
+  useEffect(() => {
+    isReadyRef.current = !loading && !errorMsg && !!pdfDoc;
+  }, [loading, errorMsg, pdfDoc]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (pendingScrollRef.current && viewportRef.current) {
+      viewportRef.current.scrollLeft = pendingScrollRef.current.scrollLeft;
+      viewportRef.current.scrollTop = pendingScrollRef.current.scrollTop;
+      pendingScrollRef.current = null;
+    }
+  }, [scale]);
 
   // Dynamically track viewport container width to guarantee Fit to Width
   useEffect(() => {
@@ -586,7 +610,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       if (!active) return;
       if (e.key !== "Escape" && e.target instanceof HTMLElement &&
           e.target.matches("input, textarea, select, [contenteditable=true]")) return;
-      if (e.key === "Escape" && expanded) {
+      if (e.key === "Escape" && expanded && (typeof window === "undefined" || window.innerWidth > 768)) {
         e.preventDefault();
         void toggleFullscreen();
         return;
@@ -615,6 +639,235 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose, currentPage, scrollToPage, active, expanded, toggleFullscreen]);
+
+  // Touch pinch-to-zoom, double-tap zoom, and trackpad pinch gesture handling
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    let isPinching = false;
+    let initialDistance = 0;
+    let initialScale = scaleRef.current;
+    let currentTargetScale = scaleRef.current;
+    let initialMidDocX = 0;
+    let initialMidDocY = 0;
+    let initialMidClientX = 0;
+    let initialMidClientY = 0;
+    let lastTap = { time: 0, x: 0, y: 0 };
+
+    const getDistance = (t1: { clientX: number; clientY: number }, t2: { clientX: number; clientY: number }) => {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (!isReadyRef.current) return;
+
+      if (e.touches.length === 2) {
+        isPinching = true;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        initialDistance = getDistance(t1, t2);
+        initialScale = scaleRef.current;
+        currentTargetScale = scaleRef.current;
+
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        initialMidClientX = midX;
+        initialMidClientY = midY;
+
+        const rect = viewport.getBoundingClientRect();
+        const focalViewportX = midX - rect.left;
+        const focalViewportY = midY - rect.top;
+
+        initialMidDocX = viewport.scrollLeft + focalViewportX;
+        initialMidDocY = viewport.scrollTop + focalViewportY;
+
+        if (flowRef.current) {
+          flowRef.current.style.willChange = "transform";
+          flowRef.current.style.transformOrigin = `${initialMidDocX}px ${initialMidDocY}px`;
+        }
+
+        if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+        setPinchZoomDisplay(Math.round(scaleRef.current * 100));
+
+        e.preventDefault();
+      } else if (e.touches.length === 1 && !isPinching) {
+        const now = Date.now();
+        const t = e.touches[0];
+        const timeDiff = now - lastTap.time;
+        const distDiff = Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y);
+
+        if (timeDiff < 300 && distDiff < 25) {
+          e.preventDefault();
+          const currentScale = scaleRef.current;
+          const rect = viewport.getBoundingClientRect();
+          const focalViewportX = t.clientX - rect.left;
+          const focalViewportY = t.clientY - rect.top;
+          const focalDocX = viewport.scrollLeft + focalViewportX;
+          const focalDocY = viewport.scrollTop + focalViewportY;
+
+          if (currentScale > 1.25) {
+            const nextScale = 1.0;
+            const targetDocY = focalDocY * (nextScale / currentScale);
+            pendingScrollRef.current = {
+              scrollLeft: 0,
+              scrollTop: Math.max(0, Math.round(targetDocY - focalViewportY)),
+            };
+            setScale(nextScale);
+            setFitWidth(true);
+            setPinchZoomDisplay(100);
+          } else {
+            const nextScale = 1.8;
+            const targetDocX = focalDocX * (nextScale / currentScale);
+            const targetDocY = focalDocY * (nextScale / currentScale);
+            pendingScrollRef.current = {
+              scrollLeft: Math.max(0, Math.round(targetDocX - focalViewportX)),
+              scrollTop: Math.max(0, Math.round(targetDocY - focalViewportY)),
+            };
+            setScale(nextScale);
+            setFitWidth(false);
+            setPinchZoomDisplay(180);
+          }
+
+          if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+          pinchZoomTimeoutRef.current = setTimeout(() => {
+            setPinchZoomDisplay(null);
+          }, 700);
+
+          lastTap = { time: 0, x: 0, y: 0 };
+        } else {
+          lastTap = { time: now, x: t.clientX, y: t.clientY };
+        }
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && isPinching) {
+        e.preventDefault();
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        const currentDist = getDistance(t1, t2);
+        if (initialDistance <= 5) return;
+
+        const factor = currentDist / initialDistance;
+        const nextScale = Math.min(3.0, Math.max(0.4, Number((initialScale * factor).toFixed(2))));
+        currentTargetScale = nextScale;
+
+        const curMidX = (t1.clientX + t2.clientX) / 2;
+        const curMidY = (t1.clientY + t2.clientY) / 2;
+        const deltaX = curMidX - initialMidClientX;
+        const deltaY = curMidY - initialMidClientY;
+
+        const visualFactor = nextScale / initialScale;
+
+        if (flowRef.current) {
+          flowRef.current.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${visualFactor})`;
+        }
+
+        setPinchZoomDisplay(Math.round(nextScale * 100));
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (isPinching && e.touches.length < 2) {
+        isPinching = false;
+
+        if (flowRef.current) {
+          flowRef.current.style.transform = "";
+          flowRef.current.style.transformOrigin = "";
+          flowRef.current.style.willChange = "";
+        }
+
+        const finalScale = currentTargetScale;
+        if (Math.abs(finalScale - initialScale) > 0.02) {
+          const rect = viewport.getBoundingClientRect();
+          const touch = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : null;
+          const lastMidX = touch ? touch.clientX : initialMidClientX;
+          const lastMidY = touch ? touch.clientY : initialMidClientY;
+          const focalViewportX = Math.max(0, lastMidX - rect.left);
+          const focalViewportY = Math.max(0, lastMidY - rect.top);
+
+          const targetDocX = initialMidDocX * (finalScale / initialScale);
+          const targetDocY = initialMidDocY * (finalScale / initialScale);
+
+          const nextScrollLeft = Math.max(0, Math.round(targetDocX - focalViewportX));
+          const nextScrollTop = Math.max(0, Math.round(targetDocY - focalViewportY));
+
+          pendingScrollRef.current = {
+            scrollLeft: nextScrollLeft,
+            scrollTop: nextScrollTop,
+          };
+
+          setScale(finalScale);
+          setFitWidth(false);
+        }
+
+        if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+        pinchZoomTimeoutRef.current = setTimeout(() => {
+          setPinchZoomDisplay(null);
+        }, 700);
+      }
+    };
+
+    // Trackpad two-finger pinch zoom (wheel with ctrlKey)
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      if (!isReadyRef.current) return;
+
+      const currentScale = scaleRef.current;
+      const rect = viewport.getBoundingClientRect();
+      const focalViewportX = e.clientX - rect.left;
+      const focalViewportY = e.clientY - rect.top;
+      const focalDocX = viewport.scrollLeft + focalViewportX;
+      const focalDocY = viewport.scrollTop + focalViewportY;
+
+      const zoomFactor = Math.exp(-e.deltaY * 0.01);
+      const targetScale = Math.min(3.0, Math.max(0.4, Number((currentScale * zoomFactor).toFixed(2))));
+      if (targetScale === currentScale) return;
+
+      const nextDocX = focalDocX * (targetScale / currentScale);
+      const nextDocY = focalDocY * (targetScale / currentScale);
+      const nextScrollLeft = Math.max(0, Math.round(nextDocX - focalViewportX));
+      const nextScrollTop = Math.max(0, Math.round(nextDocY - focalViewportY));
+
+      pendingScrollRef.current = { scrollLeft: nextScrollLeft, scrollTop: nextScrollTop };
+      setScale(targetScale);
+      setFitWidth(false);
+
+      setPinchZoomDisplay(Math.round(targetScale * 100));
+      if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+      pinchZoomTimeoutRef.current = setTimeout(() => {
+        setPinchZoomDisplay(null);
+      }, 700);
+    };
+
+    // Block Safari full page pinch zoom override
+    const onSafariGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
+    viewport.addEventListener("touchstart", onTouchStart, { passive: false });
+    viewport.addEventListener("touchmove", onTouchMove, { passive: false });
+    viewport.addEventListener("touchend", onTouchEnd, { passive: false });
+    viewport.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    viewport.addEventListener("gesturestart", onSafariGesture);
+    viewport.addEventListener("gesturechange", onSafariGesture);
+    viewport.addEventListener("gestureend", onSafariGesture);
+
+    return () => {
+      viewport.removeEventListener("touchstart", onTouchStart);
+      viewport.removeEventListener("touchmove", onTouchMove);
+      viewport.removeEventListener("touchend", onTouchEnd);
+      viewport.removeEventListener("touchcancel", onTouchEnd);
+      viewport.removeEventListener("wheel", onWheel);
+      viewport.removeEventListener("gesturestart", onSafariGesture);
+      viewport.removeEventListener("gesturechange", onSafariGesture);
+      viewport.removeEventListener("gestureend", onSafariGesture);
+      if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+    };
+  }, []);
 
   // 1-Click Tracked download: saves to IndexedDB cache, tracks history, and triggers download
   const handleDownload = useCallback(async () => {
@@ -650,15 +903,17 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
         courseCode: file.courseCode,
       });
 
-      const result = await store.downloadWithProgress(file, () => {});
-      if (result.ok) {
+      try {
+        const u = await authDataSource.getCurrentUser().catch(() => null);
+        if (u?.id) {
+          await fileHistory.add(u.id, "downloads", file);
+        }
         await store.setRecent(file);
         void store.getDownloads();
-        setIsOfflineCached(true);
-        showToast(`Downloaded ${file.name} successfully!`, "success");
-      } else {
-        showToast(`Download failed: ${result.message || "Please check connection"}`, "error");
-      }
+      } catch {}
+
+      setIsOfflineCached(true);
+      showToast(`Downloaded ${file.name} successfully!`, "success");
     } catch (e) {
       showToast("Download failed. Please try again.", "error");
     } finally {
@@ -792,9 +1047,15 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           <div className="sp-pdf-header-actions">
             <button type="button" className="sp-pdf-fullscreen-btn" onClick={() => void toggleFullscreen()}
               aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} aria-pressed={expanded}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />
-              </svg>
+              {expanded ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 14h6v6m10-10h-6V4m0 6 7-7M3 21l7-7" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              )}
               <span>{expanded ? "Exit fullscreen" : "Fullscreen"}</span>
             </button>
           <button
@@ -808,7 +1069,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
               height="15"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#ffffff"
+              stroke="currentColor"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -935,14 +1196,14 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
 
             {/* Like Button */}
             <button
-              className={`sp-pdf-action-btn sp-pdf-like-btn${modalLiked ? " liked" : ""}`}
+              className={`sp-pdf-like-btn${modalLiked ? " liked" : ""}`}
               onClick={() => void handleToggleLikeModal()}
               title={modalLiked ? "Liked" : "Like"}
               aria-label={modalLiked ? "Liked" : "Like"}
             >
               <svg
-                width="13"
-                height="13"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill={modalLiked ? "currentColor" : "none"}
                 stroke="currentColor"
@@ -953,7 +1214,6 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
               >
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
-              <span>{modalLikesCount > 0 ? `${modalLikesCount}` : "Like"}</span>
             </button>
 
             {/* Save to Project Button */}
@@ -1031,6 +1291,12 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           className="sp-pdf-canvas-viewport"
           onScroll={handleViewportScroll}
         >
+          {pinchZoomDisplay !== null && (
+            <div className="sp-pdf-pinch-indicator" role="status" aria-live="polite">
+              {pinchZoomDisplay}%
+            </div>
+          )}
+
           {loading && (
             <div className="sp-pdf-state-card" aria-label="Loading document">
               <div className="sp-pdf-spinner" />
@@ -1059,7 +1325,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           )}
 
           {!loading && !errorMsg && pdfDoc && (
-            <div className="sp-pdf-document-flow">
+            <div className="sp-pdf-document-flow" ref={flowRef}>
               {Array.from({ length: numPages || 1 }, (_, i) => i + 1).map((pageNum) => (
                 <PdfPageView
                   key={pageNum}

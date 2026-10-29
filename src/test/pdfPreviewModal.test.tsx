@@ -262,6 +262,127 @@ describe("PDF fullscreen and nested dialog controls", () => {
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
+
+  it("supports touch pinch-to-zoom gesture on mobile", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(viewport).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Start 2-finger touch with 100px distance
+    const touch1 = { clientX: 100, clientY: 200 };
+    const touch2 = { clientX: 200, clientY: 200 };
+    fireEvent.touchStart(viewport, {
+      touches: [touch1, touch2],
+    });
+
+    // Move fingers apart to 150px distance (1.5x zoom)
+    const moveTouch1 = { clientX: 75, clientY: 200 };
+    const moveTouch2 = { clientX: 225, clientY: 200 };
+    fireEvent.touchMove(viewport, {
+      touches: [moveTouch1, moveTouch2],
+    });
+
+    // End touch gesture
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+      changedTouches: [moveTouch1, moveTouch2],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("150%")).toBeInTheDocument();
+    });
+  });
+
+  it("supports single-finger double-tap to zoom in and reset", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // First tap
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 120, clientY: 150 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    // Second tap 100ms later (within 300ms window)
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 122, clientY: 152 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("180%")).toBeInTheDocument();
+    });
+
+    // Double-tap again to reset back to 100%
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 120, clientY: 150 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 122, clientY: 152 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("100%")).toBeInTheDocument();
+    });
+  });
+
+  it("supports trackpad pinch-to-zoom via ctrl+wheel", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Pinch in (wheel deltaY < 0 with ctrlKey)
+    fireEvent.wheel(viewport, {
+      ctrlKey: true,
+      deltaY: -35,
+      clientX: 200,
+      clientY: 200,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("142%")).toBeInTheDocument();
+    });
+  });
 });
 
 
