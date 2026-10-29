@@ -1,3 +1,4 @@
+import { CreateProjectModal } from "./CreateProjectModal";
 /// Ports of pinned_section.dart, recent_section.dart, bookmarked_section.dart
 /// and downloaded_section.dart — the white section cards on the Home page.
 import { useState, useEffect, useRef } from "react";
@@ -72,14 +73,19 @@ export function useResponsiveColumns(minCardWidth = 160, gap = 16, defaultCount 
 function SectionHeader({
   icon,
   title,
+  onSeeAll,
 }: {
   icon: string;
   title: string;
+  onSeeAll?: () => void;
 }) {
   return (
-    <div className="sp-section-header">
-      <img src={icon} alt="" />
-      <span>{title}</span>
+    <div className="sp-section-header-row">
+      <div className="sp-section-header">
+        <img src={icon} alt="" />
+        <span>{title}</span>
+      </div>
+      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -87,12 +93,10 @@ function SectionHeader({
 function SeeAllAction({ onSeeAll }: { onSeeAll?: () => void }) {
   if (!onSeeAll) return null;
   return (
-    <div className="sp-section-foot-action">
-      <button type="button" className="sp-see-all-link" onClick={onSeeAll}>
-        <span>See all</span>
-        <RightCaret box={12} />
-      </button>
-    </div>
+    <button type="button" className="sp-see-all-link" onClick={onSeeAll}>
+      <span>See all</span>
+      <RightCaret box={12} />
+    </button>
   );
 }
 
@@ -106,7 +110,7 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
 
   return (
     <div ref={containerRef} className="sp-box sp-pinned-section-box">
-      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" />
+      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" onSeeAll={onTap} />
       <div style={{ height: 16 }} />
       {(pins.status === "loading" || pins.status === "initial") && (
         <PinnedGridSkeleton count={cols} />
@@ -194,7 +198,6 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
             ))}
           </div>
         ))}
-      <SeeAllAction onSeeAll={onTap} />
     </div>
   );
 }
@@ -208,7 +211,7 @@ interface ListSectionProps {
 }
 
 /** Shared body of Recent / Bookmarked / Downloaded sections: up to six file
- * tiles (two columns on wide screens), then the footer's See-all. */
+ * tiles (two columns on wide screens). */
 function FileListBody({
   state,
   emptyText,
@@ -258,7 +261,7 @@ export function RecentSection({
   );
   return (
     <div className="sp-box sp-home-file-section">
-      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" />
+      <SectionHeader icon="/svgs/hourglass.svg" title="Recent" onSeeAll={onSeeAll} />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
@@ -278,7 +281,6 @@ export function RecentSection({
           ))
         }
       />
-      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -294,7 +296,7 @@ export function BookmarkedSection({
 }) {
   return (
     <div className="sp-box sp-home-file-section">
-      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" />
+      <SectionHeader icon="/svgs/bookmarked_icon.svg" title="Bookmarked" onSeeAll={onSeeAll} />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
@@ -313,7 +315,6 @@ export function BookmarkedSection({
           ))
         }
       />
-      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -334,7 +335,7 @@ export function DownloadedSection({
   );
   return (
     <div className="sp-box sp-home-file-section">
-      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" />
+      <SectionHeader icon="/svgs/downloaded_icon.svg" title="Downloaded" onSeeAll={onSeeAll} />
       <div style={{ height: 16 }} />
       <FileListBody
         state={state}
@@ -354,7 +355,6 @@ export function DownloadedSection({
           ))
         }
       />
-      <SeeAllAction onSeeAll={onSeeAll} />
     </div>
   );
 }
@@ -370,6 +370,7 @@ export function ProjectsHomeSection({
   const snackbar = useSPSnackbar();
   const { containerRef, cols } = useResponsiveColumns(160, 16, 4);
 
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [shareProject, setShareProject] = useState<SPProject | null>(null);
   const [editProject, setEditProject] = useState<SPProject | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<SPProject | null>(null);
@@ -435,9 +436,13 @@ export function ProjectsHomeSection({
 
   return (
     <div ref={containerRef} className="sp-box sp-projects-home-section">
-      <div className="sp-section-header-row">
-        <SectionHeader icon="/svgs/projects_icon_inactive.svg" title="Projects & Collections" />
-      </div>
+      <SectionHeader
+        icon="/svgs/projects_icon_inactive.svg"
+        title="Projects & Collections"
+        onSeeAll={projects.status !== "loading" && projects.status !== "failure"
+          ? onSeeAll ?? (() => nav.push({ type: "projects" }))
+          : undefined}
+      />
       <div style={{ height: 16 }} />
 
       {projects.status === "loading" && projectList.length === 0 ? (
@@ -448,7 +453,7 @@ export function ProjectsHomeSection({
           <button
             type="button"
             className="sp-btn-secondary sp-btn-sm"
-            onClick={() => nav.push({ type: "projects" })}
+            onClick={() => setCreateModalOpen(true)}
           >
             + Create a project
           </button>
@@ -473,9 +478,11 @@ export function ProjectsHomeSection({
         </div>
       )}
 
-      {/* See All link matching Recent / Bookmarks / Downloads sections */}
-      {projects.status !== "loading" && projects.status !== "failure" && (
-        <SeeAllAction onSeeAll={onSeeAll ?? (() => nav.push({ type: "projects" }))} />
+      {createModalOpen && (
+        <CreateProjectModal
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={(project) => nav.push({ type: "projectDetail", projectId: project.id })}
+        />
       )}
 
       {/* Share Modal */}

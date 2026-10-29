@@ -1,3 +1,4 @@
+import { CreateProjectModal } from "../components/CreateProjectModal";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { SPProject, SPFile, FileType } from "../types";
 import { remoteDataSource } from "../api/remoteDataSource";
@@ -42,10 +43,7 @@ export function ProjectsListPage() {
   const { projects, getProjects, deleteProject } = store;
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [createName, setCreateName] = useState("");
-  const [createDesc, setCreateDesc] = useState("");
-  const [createErrors, setCreateErrors] = useState<Record<string, string[]> | null>(null);
-  const [creating, setCreating] = useState(false);
+
 
   const [editProject, setEditProject] = useState<SPProject | null>(null);
   const [editName, setEditName] = useState("");
@@ -67,34 +65,6 @@ export function ProjectsListPage() {
     window.addEventListener("project-updated", handleUpdate);
     return () => window.removeEventListener("project-updated", handleUpdate);
   }, [getProjects]);
-
-  async function handleCreateProject(e: React.FormEvent) {
-    e.preventDefault();
-    const name = sanitizeInput(createName);
-    const desc = sanitizeInput(createDesc, true);
-    if (!name || creating) return;
-
-    setCreating(true);
-    setCreateErrors(null);
-    const res = await store.createProject(name, desc || undefined);
-    setCreating(false);
-
-    if (res.ok) {
-      snackbar(`Project "${name}" created!`);
-      setCreateModalOpen(false);
-      setCreateName("");
-      setCreateDesc("");
-      setCreateErrors(null);
-      if (res.project) {
-        nav.push({ type: "projectDetail", projectId: res.project.id });
-      }
-    } else {
-      if (res.errors) {
-        setCreateErrors(res.errors);
-      }
-      snackbar(res.message || "Failed to create project");
-    }
-  }
 
   async function handleEditProject(e: React.FormEvent) {
     e.preventDefault();
@@ -190,85 +160,11 @@ export function ProjectsListPage() {
         )}
       </div>
 
-      {/* Create Project Modal */}
       {createModalOpen && (
-        <div className="sp-sheet-scrim sp-modal-scrim" onClick={() => setCreateModalOpen(false)}>
-          <div className="sp-dialog-box" onClick={(e) => e.stopPropagation()}>
-            <div className="sp-dialog-header">
-              <h3>Create New Project</h3>
-              <button
-                type="button"
-                className="sp-close-btn"
-                onClick={() => setCreateModalOpen(false)}
-                aria-label="Close"
-              >
-                &times;
-              </button>
-            </div>
-            <form onSubmit={(e) => void handleCreateProject(e)} className="sp-dialog-form">
-              <div className="sp-form-group">
-                <label htmlFor="create-project-name">Project Title *</label>
-                <input
-                  id="create-project-name"
-                  type="text"
-                  className="sp-input"
-                  placeholder="e.g. End Semester Prep, Eco Midterms"
-                  value={createName}
-                  onChange={(e) => {
-                    setCreateName(e.target.value);
-                    if (createErrors) setCreateErrors(null);
-                  }}
-                  maxLength={60}
-                  required
-                  autoFocus
-                />
-                {createErrors?.name && (
-                  <div className="sp-field-error">{createErrors.name.join(", ")}</div>
-                )}
-              </div>
-              <div className="sp-form-group">
-                <label htmlFor="create-project-desc">Description (Optional)</label>
-                <textarea
-                  id="create-project-desc"
-                  className="sp-input sp-textarea"
-                  placeholder="What is this collection for?"
-                  value={createDesc}
-                  onChange={(e) => {
-                    setCreateDesc(e.target.value);
-                    if (createErrors?.description) {
-                      setCreateErrors((prev) => prev ? { ...prev, description: [] } : null);
-                    }
-                  }}
-                  rows={3}
-                  maxLength={255}
-                />
-                {createErrors?.description && createErrors.description.length > 0 && (
-                  <div className="sp-field-error">{createErrors.description.join(", ")}</div>
-                )}
-              </div>
-              <div className="sp-dialog-actions">
-                <button
-                  type="button"
-                  className="sp-btn-secondary"
-                  onClick={() => {
-                    setCreateModalOpen(false);
-                    setCreateErrors(null);
-                  }}
-                  disabled={creating}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="sp-btn-primary"
-                  disabled={creating || !createName.trim()}
-                >
-                  {creating ? "Creating..." : "Create Project"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateProjectModal
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={project => nav.push({ type: "projectDetail", projectId: project.id })}
+        />
       )}
 
       {/* Edit Project Modal */}
@@ -388,7 +284,7 @@ export function ProjectFilesSection({
 }) {
   const nav = useDestinationNav();
   const [query, setQuery] = useState("");
-  const [selectedTypes, setSelectedTypes] = useState<Set<FileType>>(new Set());
+  const [selectedType, setSelectedType] = useState<FileType | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
 
   // Unique courses represented in this project
@@ -401,7 +297,7 @@ export function ProjectFilesSection({
     return Array.from(set).sort();
   }, [files]);
 
-  // Filtered files based on search query, multi-select types, and course dropdown
+  // Filtered files based on search query, single-select type, and course dropdown
   const filteredFiles = useMemo(() => {
     const q = query.trim().toLowerCase();
     return files.filter((f) => {
@@ -413,8 +309,8 @@ export function ProjectFilesSection({
         if (!matchesName && !matchesCourse && !matchesDesc) return false;
       }
 
-      // Multi-select file type check (empty set = All types)
-      if (selectedTypes.size > 0 && !selectedTypes.has(f.type)) {
+      // Single-select file type check (null = All types)
+      if (selectedType !== null && f.type !== selectedType) {
         return false;
       }
 
@@ -426,19 +322,7 @@ export function ProjectFilesSection({
 
       return true;
     });
-  }, [files, query, selectedTypes, selectedCourse]);
-
-  function handleToggleType(type: FileType) {
-    setSelectedTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
+  }, [files, query, selectedType, selectedCourse]);
 
   return (
     <div className="sp-project-files-container">
@@ -465,26 +349,26 @@ export function ProjectFilesSection({
         )}
       </div>
 
-      {/* Filter Tabs Bar (Multi-select Types Chips + Course Dropdown) */}
+      {/* Filter Tabs Bar (Single-select Type Chips + Course Dropdown) */}
       <div className="sp-filter-tabs-bar sp-project-filter-bar">
-        {/* Scrollable Type Chips with Multi-Select */}
+        {/* Scrollable Type Chips with Single-Select */}
         <div className="sp-filter-tabs-scroll" role="tablist" aria-label="Filter by file type">
           <button
             type="button"
-            className={`sp-chip${selectedTypes.size === 0 ? " selected" : ""}`}
-            onClick={() => setSelectedTypes(new Set())}
-            aria-pressed={selectedTypes.size === 0}
+            className={`sp-chip${selectedType === null ? " selected" : ""}`}
+            onClick={() => setSelectedType(null)}
+            aria-pressed={selectedType === null}
           >
             All
           </button>
           {PROJECT_FILE_TYPE_OPTIONS.map((opt) => {
-            const isSelected = selectedTypes.has(opt.value);
+            const isSelected = selectedType === opt.value;
             return (
               <button
                 key={opt.value}
                 type="button"
                 className={`sp-chip${isSelected ? " selected" : ""}`}
-                onClick={() => handleToggleType(opt.value)}
+                onClick={() => setSelectedType(opt.value)}
                 aria-pressed={isSelected}
               >
                 {opt.label}

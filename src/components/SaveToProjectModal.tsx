@@ -163,7 +163,7 @@ export function SaveToProjectModal({
 
   return (
     <div
-      className="sp-sheet-scrim sp-modal-scrim"
+      className="sp-sheet-scrim sp-modal-scrim sp-save-to-project-scrim"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

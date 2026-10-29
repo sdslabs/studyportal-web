@@ -211,6 +211,7 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
       )}
       {previewFile != null && (
         <PdfPreviewModal
+          active={saveToProjectFile == null}
           file={previewFile}
           onClose={closePreview}
         />

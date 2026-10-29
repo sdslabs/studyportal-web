@@ -34,6 +34,7 @@ function mockData() {
   vi.spyOn(authDataSource, "checkAuth").mockResolvedValue("authenticated");
   vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue(profile);
   vi.spyOn(remoteDataSource, "fetchPins").mockResolvedValue([]);
+  vi.spyOn(remoteDataSource, "fetchProjects").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchBookmarks").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchBranches").mockResolvedValue([]);
   vi.spyOn(remoteDataSource, "fetchCampusElectives").mockResolvedValue([]);

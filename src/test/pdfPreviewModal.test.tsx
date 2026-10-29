@@ -186,7 +186,8 @@ describe("PdfPreviewModal", () => {
 
     // Should successfully save without throwing an error to the user
     await waitFor(() => {
-      expect(screen.getAllByText(/Saved/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText("Download requested. Complete or cancel it in your browser.")).toBeInTheDocument();
+      expect(screen.queryByText(/Saved "/)).not.toBeInTheDocument();
     });
   });
 
@@ -231,3 +232,208 @@ describe("PdfPreviewModal", () => {
   });
 });
 
+
+
+describe("PDF fullscreen and nested dialog controls", () => {
+  it("expands the viewer even when native fullscreen is denied, and Escape restores its size before closing", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(null);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+    const request = vi.fn().mockRejectedValue(new Error("Fullscreen denied"));
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: request });
+    const close = vi.fn();
+    render(<SnackbarProvider><StoreProvider><PdfPreviewModal file={mockFile} onClose={close} /></StoreProvider></SnackbarProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(screen.getByRole("dialog")).toHaveClass("sp-pdf-expanded");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).not.toHaveClass("sp-pdf-expanded");
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(close).toHaveBeenCalledOnce();
+    delete (document.documentElement as any).requestFullscreen;
+  });
+
+  it("does not handle Escape or zoom shortcuts while a project dialog is above the preview", () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(null);
+    const close = vi.fn();
+    render(<SnackbarProvider><StoreProvider><PdfPreviewModal active={false} file={mockFile} onClose={close} /></StoreProvider></SnackbarProvider>);
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "+" });
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  it("supports touch pinch-to-zoom gesture on mobile", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(viewport).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Start 2-finger touch with 100px distance
+    const touch1 = { clientX: 100, clientY: 200 };
+    const touch2 = { clientX: 200, clientY: 200 };
+    fireEvent.touchStart(viewport, {
+      touches: [touch1, touch2],
+    });
+
+    // Move fingers apart to 150px distance (1.5x zoom)
+    const moveTouch1 = { clientX: 75, clientY: 200 };
+    const moveTouch2 = { clientX: 225, clientY: 200 };
+    fireEvent.touchMove(viewport, {
+      touches: [moveTouch1, moveTouch2],
+    });
+
+    // End touch gesture
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+      changedTouches: [moveTouch1, moveTouch2],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("150%")).toBeInTheDocument();
+    });
+  });
+
+  it("supports single-finger double-tap to zoom in and reset", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // First tap
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 120, clientY: 150 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    // Second tap 100ms later (within 300ms window)
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 122, clientY: 152 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("180%")).toBeInTheDocument();
+    });
+
+    // Double-tap again to reset back to 100%
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 120, clientY: 150 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    fireEvent.touchStart(viewport, {
+      touches: [{ clientX: 122, clientY: 152 }],
+    });
+    fireEvent.touchEnd(viewport, {
+      touches: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("100%")).toBeInTheDocument();
+    });
+  });
+
+  it("supports trackpad pinch-to-zoom via ctrl+wheel", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Pinch in (wheel deltaY < 0 with ctrlKey)
+    fireEvent.wheel(viewport, {
+      ctrlKey: true,
+      deltaY: -35,
+      clientX: 200,
+      clientY: 200,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("142%")).toBeInTheDocument();
+    });
+  });
+});
+
+
+describe("Save As cancellation", () => {
+  it("does not announce a save or start a fallback download when the picker is canceled", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(null);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+    const picker = vi.fn().mockRejectedValue(new DOMException("Canceled", "AbortError"));
+    (window as any).showSaveFilePicker = picker;
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    render(<SnackbarProvider><StoreProvider><PdfPreviewModal file={mockFile} onClose={vi.fn()} /></StoreProvider></SnackbarProvider>);
+    fireEvent.click(screen.getByLabelText("Save As"));
+    await waitFor(() => expect(picker).toHaveBeenCalledOnce());
+    expect(anchorClick).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Saved "/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Download requested/)).not.toBeInTheDocument();
+    delete (window as any).showSaveFilePicker;
+    anchorClick.mockRestore();
+  });
+});
+
+
+describe("Confirmed filesystem saves", () => {
+  it("only announces success after writing and closing the selected file", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const write = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    (window as any).showSaveFilePicker = vi.fn().mockResolvedValue({ createWritable: async () => ({ write, close }) });
+    render(<SnackbarProvider><StoreProvider><PdfPreviewModal file={mockFile} onClose={vi.fn()} /></StoreProvider></SnackbarProvider>);
+    await screen.findByText("Offline");
+    fireEvent.click(screen.getByLabelText("Save As"));
+    await waitFor(() => expect(screen.getByText(`Saved "${mockFile.name}" successfully!`)).toBeInTheDocument());
+    expect(write).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    delete (window as any).showSaveFilePicker;
+  });
+
+  it("does not fall back or announce success when the filesystem write is canceled", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    (window as any).showSaveFilePicker = vi.fn().mockResolvedValue({
+      createWritable: async () => ({ write: async () => { throw new DOMException("Canceled", "AbortError"); }, close: vi.fn() }),
+    });
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    render(<SnackbarProvider><StoreProvider><PdfPreviewModal file={mockFile} onClose={vi.fn()} /></StoreProvider></SnackbarProvider>);
+    await screen.findByText("Offline");
+    fireEvent.click(screen.getByLabelText("Save As"));
+    await waitFor(() => expect(screen.getByLabelText("Save As")).toBeEnabled());
+    expect(anchorClick).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Saved "/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Download requested/)).not.toBeInTheDocument();
+    delete (window as any).showSaveFilePicker;
+    anchorClick.mockRestore();
+  });
+});

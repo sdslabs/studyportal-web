@@ -1,6 +1,6 @@
 /// Ports of filter_tab.dart, file_tabs.dart, custom_search_bar.dart,
 /// not_found_box.dart and file_scroll_section.dart.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FileType, SPFile } from "../types";
 import type { Loadable } from "../store/store";
 import { FileTile } from "./FileTile";
@@ -132,10 +132,8 @@ export function FileTabs({
   buildTile: (file: SPFile) => React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
-  const [focused, setFocused] = useState(false);
   const [tab, setTab] = useState(0);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Available academic years for files in the current course
   const availableYears = useMemo(() => {
@@ -176,18 +174,10 @@ export function FileTabs({
           value={query}
           placeholder={`Search files in ${screen}`}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => {
-            if (blurTimer.current != null) clearTimeout(blurTimer.current);
-            setFocused(true);
-          }}
-          onBlur={() => {
-            // Allow clicks inside the results box before hiding it.
-            blurTimer.current = setTimeout(() => setFocused(false), 120);
-          }}
         />
       </div>
 
-      {!focused && (
+      {q === "" && (
         <>
           <div className="sp-filter-tabs-bar">
             <div className="sp-filter-tabs-scroll" role="tablist">
@@ -230,7 +220,7 @@ export function FileTabs({
         </>
       )}
 
-      {focused && (
+      {q !== "" && (
         <>
           <div style={{ height: 12 }} />
           {filtered.length > 0 && (

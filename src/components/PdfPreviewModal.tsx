@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { SPFile } from "../types";
 import { offlineStorage } from "../services/offlineStorage";
 import { fileHistory } from "../services/fileHistory";
@@ -20,13 +22,14 @@ function triggerDownload(blob: Blob, fileName: string) {
     document.body.appendChild(a);
     a.click();
     a.remove();
+    // Allow the browser download manager ample time to finish reading the blob
     setTimeout(() => {
       try {
         URL.revokeObjectURL(objectUrl);
       } catch {}
-    }, 1000);
+    }, 60000);
   } catch (e) {
-    console.warn("triggerDownload execution note:", e);
+    throw e;
   }
 }
 
@@ -46,6 +49,7 @@ if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
 }
 
 interface PdfPreviewModalProps {
+  active?: boolean;
   file: SPFile;
   onClose: () => void;
 }
@@ -64,6 +68,7 @@ function PdfPageView({
   defaultDimensions,
   viewportRef,
   containerWidth,
+  fillWidth,
 }: {
   pdfDoc: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
@@ -72,6 +77,7 @@ function PdfPageView({
   defaultDimensions: { width: number; height: number } | null;
   viewportRef: React.RefObject<HTMLDivElement | null>;
   containerWidth: number;
+  fillWidth: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -121,7 +127,7 @@ function PdfPageView({
   const horizontalPadding = isMobile ? 12 : 48;
   const availableWidth = Math.max(260, (containerWidth || 860) - horizontalPadding);
   // Target width for 100% fit-to-width: caps at availableWidth, with a standard reading max of 920px
-  const targetFitWidth = Math.min(availableWidth, 920);
+  const targetFitWidth = fillWidth ? availableWidth : Math.min(availableWidth, 920);
   const baseFitScale = targetFitWidth / (unscaledW || 595);
   const effectiveScale = baseFitScale * scale;
 
@@ -157,7 +163,7 @@ function PdfPageView({
         // Compute exact fit-to-width scale for this page
         const isMobileView = (containerWidth || 860) <= 768;
         const pageAvailableWidth = Math.max(260, (containerWidth || 860) - (isMobileView ? 12 : 48));
-        const pageTargetFitWidth = Math.min(pageAvailableWidth, 920);
+        const pageTargetFitWidth = fillWidth ? pageAvailableWidth : Math.min(pageAvailableWidth, 920);
         const pageFitScale = pageTargetFitWidth / (unscaledVp.width || 595);
         const pageEffectiveScale = pageFitScale * scale;
 
@@ -206,7 +212,7 @@ function PdfPageView({
         renderTaskRef.current = null;
       }
     };
-  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth]);
+  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth, fillWidth]);
 
   return (
     <div
@@ -234,15 +240,57 @@ function PdfPageView({
   );
 }
 
-export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
+export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModalProps) {
   const store = useStore();
   const snackbar = useSPSnackbar();
   const uiHost = useUIHost();
 
+  const [expanded, setExpanded] = useState(() => typeof window !== "undefined" && window.innerWidth <= 768);
+  const ownsFullscreen = useRef(false);
+  const toggleFullscreen = useCallback(async () => {
+    if (expanded) {
+      setExpanded(false);
+      const shouldExit = ownsFullscreen.current && document.fullscreenElement;
+      ownsFullscreen.current = false;
+      if (shouldExit) {
+        try { await document.exitFullscreen?.(); } catch { /* Viewport layout still restores. */ }
+      }
+      return;
+    }
+
+    setExpanded(true);
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      // Fullscreen the document so sibling dialogs remain available above the PDF.
+      ownsFullscreen.current = true;
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        ownsFullscreen.current = false;
+        // Keep the viewport-sized layout when native fullscreen is unavailable.
+      }
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    const changed = () => {
+      if (!document.fullscreenElement && ownsFullscreen.current) {
+        ownsFullscreen.current = false;
+        setExpanded(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (ownsFullscreen.current && document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    };
+  }, []);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [numPages, setNumPages] = useState(0);
   const [scale, setScale] = useState(1.0);
+  const [fitWidth, setFitWidth] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMsg, setLoadingMsg] = useState("Loading document...");
@@ -275,11 +323,11 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [isSavingAs, setIsSavingAs] = useState(false);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "error" | "info" = "success") => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     setInModalToast({ message, type });
     toastTimeoutRef.current = setTimeout(() => {
@@ -336,8 +384,29 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   }, [file.id, modalLiked, modalLikesCount, store, showToast]);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollRef = useRef<{ scrollLeft: number; scrollTop: number } | null>(null);
+  const [pinchZoomDisplay, setPinchZoomDisplay] = useState<number | null>(null);
+  const pinchZoomTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scaleRef = useRef(scale);
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const cachedBytesRef = useRef<Uint8Array | null>(null);
+  const isReadyRef = useRef(false);
+  useEffect(() => {
+    isReadyRef.current = !loading && !errorMsg && !!pdfDoc;
+  }, [loading, errorMsg, pdfDoc]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (pendingScrollRef.current && viewportRef.current) {
+      viewportRef.current.scrollLeft = pendingScrollRef.current.scrollLeft;
+      viewportRef.current.scrollTop = pendingScrollRef.current.scrollTop;
+      pendingScrollRef.current = null;
+    }
+  }, [scale]);
 
   // Dynamically track viewport container width to guarantee Fit to Width
   useEffect(() => {
@@ -456,7 +525,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
           setLoadingMsg("Rendering PDF...");
           doc = await pdfjsLib.getDocument({
-            data: uint8,
+            data: uint8.slice(),
           }).promise;
           if (!active) return;
         }
@@ -538,6 +607,14 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   // Keyboard navigation & shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (!active) return;
+      if (e.key !== "Escape" && e.target instanceof HTMLElement &&
+          e.target.matches("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key === "Escape" && expanded && (typeof window === "undefined" || window.innerWidth > 768)) {
+        e.preventDefault();
+        void toggleFullscreen();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -561,7 +638,236 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, currentPage, scrollToPage]);
+  }, [onClose, currentPage, scrollToPage, active, expanded, toggleFullscreen]);
+
+  // Touch pinch-to-zoom, double-tap zoom, and trackpad pinch gesture handling
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    let isPinching = false;
+    let initialDistance = 0;
+    let initialScale = scaleRef.current;
+    let currentTargetScale = scaleRef.current;
+    let initialMidDocX = 0;
+    let initialMidDocY = 0;
+    let initialMidClientX = 0;
+    let initialMidClientY = 0;
+    let lastTap = { time: 0, x: 0, y: 0 };
+
+    const getDistance = (t1: { clientX: number; clientY: number }, t2: { clientX: number; clientY: number }) => {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (!isReadyRef.current) return;
+
+      if (e.touches.length === 2) {
+        isPinching = true;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        initialDistance = getDistance(t1, t2);
+        initialScale = scaleRef.current;
+        currentTargetScale = scaleRef.current;
+
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        initialMidClientX = midX;
+        initialMidClientY = midY;
+
+        const rect = viewport.getBoundingClientRect();
+        const focalViewportX = midX - rect.left;
+        const focalViewportY = midY - rect.top;
+
+        initialMidDocX = viewport.scrollLeft + focalViewportX;
+        initialMidDocY = viewport.scrollTop + focalViewportY;
+
+        if (flowRef.current) {
+          flowRef.current.style.willChange = "transform";
+          flowRef.current.style.transformOrigin = `${initialMidDocX}px ${initialMidDocY}px`;
+        }
+
+        if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+        setPinchZoomDisplay(Math.round(scaleRef.current * 100));
+
+        e.preventDefault();
+      } else if (e.touches.length === 1 && !isPinching) {
+        const now = Date.now();
+        const t = e.touches[0];
+        const timeDiff = now - lastTap.time;
+        const distDiff = Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y);
+
+        if (timeDiff < 300 && distDiff < 25) {
+          e.preventDefault();
+          const currentScale = scaleRef.current;
+          const rect = viewport.getBoundingClientRect();
+          const focalViewportX = t.clientX - rect.left;
+          const focalViewportY = t.clientY - rect.top;
+          const focalDocX = viewport.scrollLeft + focalViewportX;
+          const focalDocY = viewport.scrollTop + focalViewportY;
+
+          if (currentScale > 1.25) {
+            const nextScale = 1.0;
+            const targetDocY = focalDocY * (nextScale / currentScale);
+            pendingScrollRef.current = {
+              scrollLeft: 0,
+              scrollTop: Math.max(0, Math.round(targetDocY - focalViewportY)),
+            };
+            setScale(nextScale);
+            setFitWidth(true);
+            setPinchZoomDisplay(100);
+          } else {
+            const nextScale = 1.8;
+            const targetDocX = focalDocX * (nextScale / currentScale);
+            const targetDocY = focalDocY * (nextScale / currentScale);
+            pendingScrollRef.current = {
+              scrollLeft: Math.max(0, Math.round(targetDocX - focalViewportX)),
+              scrollTop: Math.max(0, Math.round(targetDocY - focalViewportY)),
+            };
+            setScale(nextScale);
+            setFitWidth(false);
+            setPinchZoomDisplay(180);
+          }
+
+          if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+          pinchZoomTimeoutRef.current = setTimeout(() => {
+            setPinchZoomDisplay(null);
+          }, 700);
+
+          lastTap = { time: 0, x: 0, y: 0 };
+        } else {
+          lastTap = { time: now, x: t.clientX, y: t.clientY };
+        }
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && isPinching) {
+        e.preventDefault();
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        const currentDist = getDistance(t1, t2);
+        if (initialDistance <= 5) return;
+
+        const factor = currentDist / initialDistance;
+        const nextScale = Math.min(3.0, Math.max(0.4, Number((initialScale * factor).toFixed(2))));
+        currentTargetScale = nextScale;
+
+        const curMidX = (t1.clientX + t2.clientX) / 2;
+        const curMidY = (t1.clientY + t2.clientY) / 2;
+        const deltaX = curMidX - initialMidClientX;
+        const deltaY = curMidY - initialMidClientY;
+
+        const visualFactor = nextScale / initialScale;
+
+        if (flowRef.current) {
+          flowRef.current.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${visualFactor})`;
+        }
+
+        setPinchZoomDisplay(Math.round(nextScale * 100));
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (isPinching && e.touches.length < 2) {
+        isPinching = false;
+
+        if (flowRef.current) {
+          flowRef.current.style.transform = "";
+          flowRef.current.style.transformOrigin = "";
+          flowRef.current.style.willChange = "";
+        }
+
+        const finalScale = currentTargetScale;
+        if (Math.abs(finalScale - initialScale) > 0.02) {
+          const rect = viewport.getBoundingClientRect();
+          const touch = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : null;
+          const lastMidX = touch ? touch.clientX : initialMidClientX;
+          const lastMidY = touch ? touch.clientY : initialMidClientY;
+          const focalViewportX = Math.max(0, lastMidX - rect.left);
+          const focalViewportY = Math.max(0, lastMidY - rect.top);
+
+          const targetDocX = initialMidDocX * (finalScale / initialScale);
+          const targetDocY = initialMidDocY * (finalScale / initialScale);
+
+          const nextScrollLeft = Math.max(0, Math.round(targetDocX - focalViewportX));
+          const nextScrollTop = Math.max(0, Math.round(targetDocY - focalViewportY));
+
+          pendingScrollRef.current = {
+            scrollLeft: nextScrollLeft,
+            scrollTop: nextScrollTop,
+          };
+
+          setScale(finalScale);
+          setFitWidth(false);
+        }
+
+        if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+        pinchZoomTimeoutRef.current = setTimeout(() => {
+          setPinchZoomDisplay(null);
+        }, 700);
+      }
+    };
+
+    // Trackpad two-finger pinch zoom (wheel with ctrlKey)
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      if (!isReadyRef.current) return;
+
+      const currentScale = scaleRef.current;
+      const rect = viewport.getBoundingClientRect();
+      const focalViewportX = e.clientX - rect.left;
+      const focalViewportY = e.clientY - rect.top;
+      const focalDocX = viewport.scrollLeft + focalViewportX;
+      const focalDocY = viewport.scrollTop + focalViewportY;
+
+      const zoomFactor = Math.exp(-e.deltaY * 0.01);
+      const targetScale = Math.min(3.0, Math.max(0.4, Number((currentScale * zoomFactor).toFixed(2))));
+      if (targetScale === currentScale) return;
+
+      const nextDocX = focalDocX * (targetScale / currentScale);
+      const nextDocY = focalDocY * (targetScale / currentScale);
+      const nextScrollLeft = Math.max(0, Math.round(nextDocX - focalViewportX));
+      const nextScrollTop = Math.max(0, Math.round(nextDocY - focalViewportY));
+
+      pendingScrollRef.current = { scrollLeft: nextScrollLeft, scrollTop: nextScrollTop };
+      setScale(targetScale);
+      setFitWidth(false);
+
+      setPinchZoomDisplay(Math.round(targetScale * 100));
+      if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+      pinchZoomTimeoutRef.current = setTimeout(() => {
+        setPinchZoomDisplay(null);
+      }, 700);
+    };
+
+    // Block Safari full page pinch zoom override
+    const onSafariGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
+    viewport.addEventListener("touchstart", onTouchStart, { passive: false });
+    viewport.addEventListener("touchmove", onTouchMove, { passive: false });
+    viewport.addEventListener("touchend", onTouchEnd, { passive: false });
+    viewport.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    viewport.addEventListener("gesturestart", onSafariGesture);
+    viewport.addEventListener("gesturechange", onSafariGesture);
+    viewport.addEventListener("gestureend", onSafariGesture);
+
+    return () => {
+      viewport.removeEventListener("touchstart", onTouchStart);
+      viewport.removeEventListener("touchmove", onTouchMove);
+      viewport.removeEventListener("touchend", onTouchEnd);
+      viewport.removeEventListener("touchcancel", onTouchEnd);
+      viewport.removeEventListener("wheel", onWheel);
+      viewport.removeEventListener("gesturestart", onSafariGesture);
+      viewport.removeEventListener("gesturechange", onSafariGesture);
+      viewport.removeEventListener("gestureend", onSafariGesture);
+      if (pinchZoomTimeoutRef.current) clearTimeout(pinchZoomTimeoutRef.current);
+    };
+  }, []);
 
   // 1-Click Tracked download: saves to IndexedDB cache, tracks history, and triggers download
   const handleDownload = useCallback(async () => {
@@ -597,15 +903,17 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
         courseCode: file.courseCode,
       });
 
-      const result = await store.downloadWithProgress(file, () => {});
-      if (result.ok) {
+      try {
+        const u = await authDataSource.getCurrentUser().catch(() => null);
+        if (u?.id) {
+          await fileHistory.add(u.id, "downloads", file);
+        }
         await store.setRecent(file);
         void store.getDownloads();
-        setIsOfflineCached(true);
-        showToast(`Downloaded ${file.name} successfully!`, "success");
-      } else {
-        showToast(`Download failed: ${result.message || "Please check connection"}`, "error");
-      }
+      } catch {}
+
+      setIsOfflineCached(true);
+      showToast(`Downloaded ${file.name} successfully!`, "success");
     } catch (e) {
       showToast("Download failed. Please try again.", "error");
     } finally {
@@ -616,6 +924,8 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
   // Save As handler: prompts user with native file picker to choose folder/name
   const handleSaveAs = useCallback(async () => {
     if (downloadProgress != null) return;
+    setInModalToast(null);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
 
     let fileHandle: any = null;
@@ -667,12 +977,13 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           await writable.close();
           savedDirectly = true;
         } catch (writeErr: any) {
+          if (writeErr?.name === "AbortError") return;
           console.warn("Direct file system write failed or restricted at target location, falling back to download:", writeErr);
           savedDirectly = false;
         }
       }
 
-      // If no file handle selected or direct write failed, fall back to browser download
+      // Browser download handoff cannot tell whether the user saves or cancels it.
       if (!savedDirectly) {
         const blob = new Blob([bytes as unknown as BlobPart], { type: "application/pdf" });
         triggerDownload(blob, fileName);
@@ -689,17 +1000,20 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
         console.warn("Offline storage cache failed:", storageErr);
       }
 
-      try {
-        const user = await authDataSource.getCurrentUser().catch(() => null);
-        if (user?.id) {
-          await fileHistory.add(user.id, "downloads", file);
-          void store.getDownloads();
+      if (savedDirectly) {
+        try {
+          const user = await authDataSource.getCurrentUser().catch(() => null);
+          if (user?.id) {
+            await fileHistory.add(user.id, "downloads", file);
+            void store.getDownloads();
+          }
+        } catch {
+          // History recording is best-effort after a confirmed filesystem write.
         }
-      } catch {
-        // history recording is best-effort
+        showToast(`Saved "${file.name}" successfully!`, "success");
+      } else {
+        showToast("Download requested. Complete or cancel it in your browser.", "info");
       }
-
-      showToast(`Saved "${file.name}" successfully!`, "success");
     } catch (e) {
       console.warn("Save As failed:", e);
       showToast("Unable to save file. Please try again.", "error");
@@ -718,7 +1032,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
   return (
     <div
-      className="sp-pdf-preview-backdrop"
+      className={`sp-pdf-preview-backdrop${expanded ? " sp-pdf-expanded" : ""}`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -730,6 +1044,20 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           <div className="sp-pdf-header-title" title={headerTitle}>
             {headerTitle}
           </div>
+          <div className="sp-pdf-header-actions">
+            <button type="button" className="sp-pdf-fullscreen-btn" onClick={() => void toggleFullscreen()}
+              aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} aria-pressed={expanded}>
+              {expanded ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 14h6v6m10-10h-6V4m0 6 7-7M3 21l7-7" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              )}
+              <span>{expanded ? "Exit fullscreen" : "Fullscreen"}</span>
+            </button>
           <button
             className="sp-pdf-close-btn"
             onClick={onClose}
@@ -741,7 +1069,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
               height="15"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#ffffff"
+              stroke="currentColor"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -751,6 +1079,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
+          </div>
         </header>
 
         {/* 2. Secondary Toolbar matching user screenshot */}
@@ -801,6 +1130,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
             <span className="sp-pdf-tool-divider" />
 
+
             {/* Rotate clockwise */}
             <button
               className="sp-pdf-tool-btn"
@@ -842,12 +1172,12 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
             <button
               className="sp-pdf-tool-btn"
-              onClick={() => setScale(1.0)}
-              title="Fit to Width (100%)"
+              onClick={() => { setScale(1.0); setFitWidth(true); }}
+              title="Fit page to available width"
               aria-label="Fit to width"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                <path d="M4 5v14M20 5v14M5 12h14m-4-4 4 4-4 4M9 8l-4 4 4 4" />
               </svg>
             </button>
           </div>
@@ -866,14 +1196,14 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
 
             {/* Like Button */}
             <button
-              className={`sp-pdf-action-btn sp-pdf-like-btn${modalLiked ? " liked" : ""}`}
+              className={`sp-pdf-like-btn${modalLiked ? " liked" : ""}`}
               onClick={() => void handleToggleLikeModal()}
               title={modalLiked ? "Liked" : "Like"}
               aria-label={modalLiked ? "Liked" : "Like"}
             >
               <svg
-                width="13"
-                height="13"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill={modalLiked ? "currentColor" : "none"}
                 stroke="currentColor"
@@ -884,7 +1214,6 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
               >
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
-              <span>{modalLikesCount > 0 ? `${modalLikesCount}` : "Like"}</span>
             </button>
 
             {/* Save to Project Button */}
@@ -962,6 +1291,12 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           className="sp-pdf-canvas-viewport"
           onScroll={handleViewportScroll}
         >
+          {pinchZoomDisplay !== null && (
+            <div className="sp-pdf-pinch-indicator" role="status" aria-live="polite">
+              {pinchZoomDisplay}%
+            </div>
+          )}
+
           {loading && (
             <div className="sp-pdf-state-card" aria-label="Loading document">
               <div className="sp-pdf-spinner" />
@@ -990,7 +1325,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
           )}
 
           {!loading && !errorMsg && pdfDoc && (
-            <div className="sp-pdf-document-flow">
+            <div className="sp-pdf-document-flow" ref={flowRef}>
               {Array.from({ length: numPages || 1 }, (_, i) => i + 1).map((pageNum) => (
                 <PdfPageView
                   key={pageNum}
@@ -1001,6 +1336,7 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
                   defaultDimensions={defaultPageDimensions}
                   viewportRef={viewportRef}
                   containerWidth={containerWidth}
+                  fillWidth={expanded || fitWidth}
                 />
               ))}
             </div>
@@ -1016,6 +1352,10 @@ export function PdfPreviewModal({ file, onClose }: PdfPreviewModalProps) {
             {inModalToast.type === "success" ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38c84b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : inModalToast.type === "info" ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" /><path d="M12 11v6m0-10v1" />
               </svg>
             ) : (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

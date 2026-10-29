@@ -229,15 +229,21 @@ export function StudyPortalMain({
   const switchTab = useCallback(
     (index: number, page?: SPPage) => {
       const prev = navRef.current;
+      // On web view (with side nav), tab 3 (mobile Profile tab) is not in the sidebar.
+      // Pushing a destination page (such as Activity) should apply to the currently active desktop tab.
+      const targetIndex = hasSideNav(breakpoint) && index === 3 ? prev.currentIndex : index;
       if (page != null) {
         // Switch tab and immediately push a sub-page onto it.
         commit({
           ...prev,
-          currentIndex: index,
+          currentIndex: targetIndex,
           stacks: ROOTS.map((root, i) => {
             const s = prev.stacks[i];
-            if (i === index) {
-              return [root, page];
+            if (i === targetIndex) {
+              const base = s && s.length > 0 && s[0]?.type === root.type ? s : [root];
+              // Filter out transient pages like request so navigating to activity replaces the completed form
+              const cleanBase = base.filter((p) => p.type !== "request");
+              return [...cleanBase, page];
             }
             return s && s.length > 0 && s[0]?.type === root.type ? s : [root];
           }),
@@ -247,10 +253,10 @@ export function StudyPortalMain({
         // Just switch tab, resetting it to its root.
         commit({
           ...prev,
-          currentIndex: index,
+          currentIndex: targetIndex,
           stacks: ROOTS.map((root, i) => {
             const s = prev.stacks[i];
-            if (i === index) {
+            if (i === targetIndex) {
               return [root];
             }
             return s && s.length > 0 && s[0]?.type === root.type ? s : [root];
@@ -259,7 +265,7 @@ export function StudyPortalMain({
         });
       }
     },
-    [commit],
+    [breakpoint, commit],
   );
 
   const navValue = useMemo(() => ({ push, pop, switchTab }), [push, pop, switchTab]);

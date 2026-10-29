@@ -199,6 +199,39 @@ describe("Projects Feature", () => {
       expect(handleNew).toHaveBeenCalledTimes(1);
     });
 
+    it("opens the create dialog directly from Home and cancels without navigating", async () => {
+      vi.spyOn(authDataSource, "checkAuth").mockResolvedValue("mock-token");
+      vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue({
+        id: "u1", name: "Test User", email: "test@example.com", googleId: "test", avatar: "", isAdmin: false,
+      });
+      vi.spyOn(remoteDataSource, "fetchProjects").mockResolvedValue([]);
+      renderWithProviders(<ProjectsHomeSection />);
+      fireEvent.click(await screen.findByRole("button", { name: /create a project/i }));
+      expect(screen.getByRole("dialog", { name: "Create New Project" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Project Title *")).toHaveFocus();
+      expect(mockPush).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it("creates a project from Home and refreshes its collection and navigates to it", async () => {
+      vi.spyOn(authDataSource, "checkAuth").mockResolvedValue("mock-token");
+      vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue({
+        id: "u1", name: "Test User", email: "test@example.com", googleId: "test", avatar: "", isAdmin: false,
+      });
+      vi.spyOn(remoteDataSource, "fetchProjects").mockResolvedValueOnce([]).mockResolvedValue([dummyProject]);
+      const create = vi.spyOn(remoteDataSource, "createProject").mockResolvedValue(dummyProject);
+      renderWithProviders(<ProjectsHomeSection />);
+      fireEvent.click(await screen.findByRole("button", { name: /create a project/i }));
+      fireEvent.change(screen.getByLabelText("Project Title *"), { target: { value: dummyProject.name } });
+      fireEvent.click(screen.getByRole("button", { name: "Create Project" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(create).toHaveBeenCalledWith(dummyProject.name, undefined);
+      expect(await screen.findByText(dummyProject.name)).toBeInTheDocument();
+      expect(mockPush).toHaveBeenCalledWith({ type: "projectDetail", projectId: dummyProject.id });
+    });
+
     it("renders See all in ProjectsHomeSection and navigates to projects", async () => {
       vi.spyOn(authDataSource, "checkAuth").mockResolvedValue("mock-token");
       vi.spyOn(authDataSource, "getCurrentUser").mockResolvedValue({
@@ -471,11 +504,11 @@ describe("Projects Feature", () => {
       expect(screen.queryByText("Microeconomics Tutorial 1")).not.toBeInTheDocument();
       expect(screen.queryByText("2023 EndSem Exam Paper")).not.toBeInTheDocument();
 
-      // 2. Multi-select: toggle TUTs chip while Notes is active
+      // 2. Single-select: selecting TUTs chip switches filter to TUTs only
       const tutsChip = screen.getByRole("button", { name: "TUTs" });
       fireEvent.click(tutsChip);
 
-      expect(screen.getByText("Macroeconomics Notes Chapter 4")).toBeInTheDocument();
+      expect(screen.queryByText("Macroeconomics Notes Chapter 4")).not.toBeInTheDocument();
       expect(screen.getByText("Microeconomics Tutorial 1")).toBeInTheDocument();
       expect(screen.queryByText("2023 EndSem Exam Paper")).not.toBeInTheDocument();
 
