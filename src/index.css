@@ -3958,3 +3958,43 @@ body.sp-dark .sp-activity-submitted-by .submitter {
     height: 0;
   }
 }
+
+/* Connected apps (MCP grants) */
+.sp-connected-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.sp-connected-empty {
+  color: var(--sp-grey, #6b7280);
+  line-height: 1.6;
+}
+.sp-connected-empty code {
+  word-break: break-all;
+}
+.sp-connected-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sp-connected-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(32, 40, 76, 0.1);
+}
+.sp-connected-item .texts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sp-connected-item .name {
+  font-weight: 600;
+}
+.sp-connected-item .meta {
+  font-size: 13px;
+  opacity: 0.7;
+}

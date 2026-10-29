@@ -45,7 +45,8 @@ export type SPPage =
   | { type: "filesList"; courseCode: string }
   | { type: "upload" }
   | { type: "request" }
-  | { type: "activity" };
+  | { type: "activity" }
+  | { type: "connectedApps" };
 
 interface DestinationNavValue {
   push(page: SPPage): void;

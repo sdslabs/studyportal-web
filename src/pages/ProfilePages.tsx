@@ -1,13 +1,13 @@
 /// Ports of profile_page.dart (+ action_buttons.dart / profile_button.dart),
 /// upload_page.dart, request_page.dart and activity_page.dart.
 import { useEffect, useRef, useState } from "react";
-import { FILE_UPLOAD_LIMIT } from "../theme/constants";
+import { BACKEND_URL, FILE_UPLOAD_LIMIT } from "../theme/constants";
 import {
   localFileStore,
   remoteDataSource,
 } from "../api/remoteDataSource";
 import { useLoadable, useStore, useOptionalStore, type Loadable } from "../store/store";
-import type { Branch, Course, FileType, SPActivity } from "../types";
+import type { Branch, ConnectedApp, Course, FileType, SPActivity } from "../types";
 import { fileTypeFromString } from "../types";
 import { Loader } from "../components/Loader";
 import { ConnectivityAwareFailureView } from "../components/ConnectivityAwareFailureView";
@@ -146,6 +146,12 @@ function ActionButtons() {
         mainText="Activity"
         subText="Status of uploads and requests"
         onTap={() => nav.push({ type: "activity" })}
+      />
+      <ProfileButtonRow
+        icon="/svgs/connected_apps.svg"
+        mainText="Connected Apps"
+        subText="AI agents with access to Study Portal"
+        onTap={() => nav.push({ type: "connectedApps" })}
       />
       <ProfileButtonRow
         icon="/svgs/logout.svg"
@@ -1079,6 +1085,96 @@ function FileTypeBox({ type }: { type: FileType }) {
   return (
     <div className="sp-file-type-icon" style={{ background: m.color }}>
       {m.title}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Connected apps (MCP grants)
+// ---------------------------------------------------------------------------
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "Never";
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function ConnectedAppsPage() {
+  const nav = useDestinationNav();
+  const snackbar = useSPSnackbar();
+  const apps = useLoadable(signal => remoteDataSource.getConnectedApps(signal));
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const st = apps.state;
+
+  async function revoke(app: ConnectedApp) {
+    setRevoking(app.clientId);
+    try {
+      await remoteDataSource.revokeConnectedApp(app.clientId);
+      snackbar(`Disconnected ${app.name}`);
+      void apps.reload();
+    } catch (e) {
+      snackbar(e instanceof Error ? e.message : "Failed to disconnect app");
+    } finally {
+      setRevoking(null);
+    }
+  }
+
+  let body;
+  if (st.status === "initial" || st.status === "loading") {
+    body = <Loader />;
+  } else if (st.status === "failure") {
+    body = (
+      <ConnectivityAwareFailureView
+        onRetry={() => void apps.reload()}
+        onlineErrorBuilder={() => (
+          <div className="sp-failure-view">
+            <div className="column">
+              <ErrorOutlineIcon size={64} className="err-icon" />
+              <h3>Failed to load connected apps</h3>
+              <p>{st.message}</p>
+            </div>
+          </div>
+        )}
+      />
+    );
+  } else if (st.data.length === 0) {
+    body = (
+      <p className="sp-connected-empty">
+        No AI agents are connected. Add <code>{`${BACKEND_URL}/mcp`}</code> as an MCP server in
+        Claude, Cursor or another agent to search and read Study Portal files from there.
+      </p>
+    );
+  } else {
+    body = (
+      <ul className="sp-connected-list">
+        {st.data.map(app => (
+          <li key={app.clientId} className="sp-connected-item">
+            <div className="texts">
+              <span className="name">{app.name}</span>
+              <span className="meta">
+                Connected {formatDate(app.connectedAt)} · Last used {formatDate(app.lastUsedAt)}
+              </span>
+            </div>
+            <button
+              className="sp-outlined-btn pink"
+              disabled={revoking === app.clientId}
+              onClick={() => void revoke(app)}
+            >
+              {revoking === app.clientId ? "Disconnecting…" : "Disconnect"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="sp-page">
+      <PageHead title="Connected Apps" onBack={nav.pop} />
+      <div className="sp-connected-page">{body}</div>
     </div>
   );
 }

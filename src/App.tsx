@@ -28,6 +28,7 @@ import {
   UploadPage,
   RequestPage,
   ActivityPage,
+  ConnectedAppsPage,
   LogoutDialogContent,
 } from "./pages/ProfilePages";
 import {
@@ -70,6 +71,8 @@ function renderPage(page: SPPage) {
       return <RequestPage />;
     case "activity":
       return <ActivityPage />;
+    case "connectedApps":
+      return <ConnectedAppsPage />;
     default:
       return null;
   }
