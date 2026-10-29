@@ -8,6 +8,7 @@ import {
   type Branch,
   type Course,
   type SPActivity,
+  type ConnectedApp,
   type SPFile,
   type SPRequest,
   type ReportType,
@@ -484,6 +485,30 @@ export const remoteDataSource = {
       );
     }
     return responseData["status"] as string;
+  },
+
+  async getConnectedApps(signal?: AbortSignal): Promise<ConnectedApp[]> {
+    if (MOCK_BACKEND) return [];
+    const res = await transport("GET", `${BACKEND_URL}/api/mcp/grants`, undefined, true, signal);
+    checkStatus(res, 200, "Failed to fetch connected apps");
+    const data = dataEnvelope(res.bodyText)["data"] as Record<string, string | null>[];
+    return data.map((g) => ({
+      clientId: g.client_id ?? "",
+      name: g.client_name || "Unnamed app",
+      connectedAt: g.connected_at,
+      lastUsedAt: g.last_used_at,
+    }));
+  },
+
+  async revokeConnectedApp(clientId: string): Promise<void> {
+    if (MOCK_BACKEND) return;
+    const res = await transport(
+      "POST",
+      `${BACKEND_URL}/api/mcp/revoke-grant`,
+      JSON.stringify({ client_id: clientId }),
+      true,
+    );
+    checkStatus(res, 200, "Failed to disconnect app");
   },
 
   async getActivities(signal?: AbortSignal): Promise<SPActivity[]> {

@@ -51,6 +51,8 @@ export function pageToPath(page: SPPage): string {
       return "/request";
     case "activity":
       return "/activity";
+    case "connectedApps":
+      return "/connected-apps";
   }
 }
 
@@ -110,6 +112,8 @@ export function parsePath(url: string): SPNavState {
       return stateWith(0, [{ type: "home" }], [{ type: "request" }]);
     case "/activity":
       return stateWith(0, [{ type: "home" }], [{ type: "activity" }]);
+    case "/connected-apps":
+      return stateWith(2, [{ type: "profile" }, { type: "connectedApps" }]);
   }
 
   const segments = normalized.split("/").filter(Boolean);

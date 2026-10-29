@@ -115,6 +115,14 @@ export function fileToJson(file: SPFile): FileResponseDTO {
 
 export type ActivityKind = "upload" | "request" | "report";
 
+/** An AI agent connected to Study Portal through MCP. */
+export interface ConnectedApp {
+  clientId: string;
+  name: string;
+  connectedAt: string | null;
+  lastUsedAt: string | null;
+}
+
 export interface SPActivity {
   id: string;
   name: string;

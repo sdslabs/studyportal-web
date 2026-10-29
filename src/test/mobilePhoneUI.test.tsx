@@ -302,7 +302,7 @@ describe("Design Refinements Across All Screen Widths", () => {
     const actionsCard = container.querySelector(".sp-action-buttons");
     expect(actionsCard).toBeInTheDocument();
     const buttons = actionsCard?.querySelectorAll(".sp-profile-button");
-    expect(buttons?.length).toBe(4);
+    expect(buttons?.length).toBe(5);
     // Verify none of the buttons have a selected or hovered class forced upon mounting
     buttons?.forEach((btn) => {
       expect(btn).not.toHaveClass("hovered");
