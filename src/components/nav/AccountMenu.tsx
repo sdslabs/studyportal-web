@@ -1,3 +1,4 @@
+import { displayName } from "../../utils/displayName";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "../../store/store";
@@ -39,6 +40,7 @@ export function AccountMenu({ showLabels }: { showLabels: boolean }) {
   }, [menuOpen]);
 
   const user = store.user.status === "loaded" ? store.user.data : null;
+  const name = user ? displayName(user.name) : "Account";
   const initial = user != null ? user.name.trim().charAt(0).toUpperCase() : "";
 
   function menuItem(label: string, icon: string, onTap: () => void) {
@@ -86,14 +88,14 @@ export function AccountMenu({ showLabels }: { showLabels: boolean }) {
     <div className="sp-sidebar-account" ref={anchorRef}>
       <button ref={triggerRef} type="button" className="sp-sidebar-account-trigger"
         onClick={() => setMenuOpen(open => !open)} aria-haspopup="menu" aria-expanded={menuOpen}
-        aria-controls={menuOpen ? id : undefined} aria-label="Account menu" title={showLabels ? undefined : user?.name || "Account"}>
+        aria-controls={menuOpen ? id : undefined} aria-label="Account menu" title={showLabels ? undefined : name}>
         <span className={`sp-avatar-btn${menuOpen ? " open" : ""}`}>
           {user?.avatar && !avatarFailed ? (
             <img src={user.avatar} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
           ) : <span className="sp-avatar-fallback">{initial || "S"}</span>}
         </span>
         {showLabels && <>
-          <span className="sp-sidebar-account-name">{user?.name || "Account"}</span>
+          <span className="sp-sidebar-account-name">{name}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 14 6-6 6 6" /></svg>
         </>}
       </button>
@@ -101,7 +103,7 @@ export function AccountMenu({ showLabels }: { showLabels: boolean }) {
         <div ref={menuRef} id={id} style={position} className="sp-account-menu sp-sidebar-account-menu" role="menu" aria-label="Account">
           {user != null ? (
             <div className="sp-account-head">
-              <span className="name">{user.name}</span>
+              <span className="name">{name}</span>
               <span className="email">{user.email}</span>
             </div>
           ) : (

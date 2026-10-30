@@ -104,102 +104,33 @@ export function PinnedSection({ onTap }: { onTap: () => void }) {
   const { pins, getPins, user } = useStore();
   const nav = useDestinationNav();
   const userEmail = user.status === "loaded" ? user.data.email : null;
-  const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
-  const { suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
+  const suggest = userEmail != null && pins.status === "loaded" && pins.data.length === 0;
+  const { suggestedCourses, loading: suggestionsLoading } = useBranchSuggestedCourses(userEmail, suggest);
+  const showSuggestions = suggest && suggestedCourses.length > 0;
   const { containerRef, cols } = useResponsiveColumns(160, 16, 4);
 
-  return (
+  return <>
     <div ref={containerRef} className="sp-box sp-pinned-section-box">
-      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned" onSeeAll={onTap} />
-      <div style={{ height: 16 }} />
-      {(pins.status === "loading" || pins.status === "initial") && (
-        <PinnedGridSkeleton count={cols} />
-      )}
-      {pins.status === "failure" && (
-        <div className="sp-pin-error">
-          <ErrorOutlineIcon size={32} style={{ color: "red" }} />
-          <div className="err-title">Unable to load pins</div>
-          <div className="err-sub">
-            {pins.message}
-          </div>
-          <button type="button" className="sp-text-btn" onClick={() => void getPins()}>Retry pinned courses</button>
-        </div>
-      )}
-      {pins.status === "loaded" &&
-        (pins.data.length === 0 ? (
-          suggestedCourses.length > 0 ? (
-            <div className="sp-pinned-suggestions-wrap">
-              <div className="sp-pinned-suggestions-head">
-                <span className="sp-pinned-suggestions-sub">
-                  Suggested for you
-                </span>
-                <button
-                  type="button"
-                  className="sp-pinned-explore-btn"
-                  onClick={() => nav.switchTab(1)}
-                >
-                  <span>Explore all</span>
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="4" y1="12" x2="20" y2="12" />
-                    <polyline points="14 6 20 12 14 18" />
-                  </svg>
-                </button>
-              </div>
-              <div className="sp-pinned-grid sp-pinned-strip" style={{ marginTop: 10 }}>
-                {suggestedCourses.slice(0, cols).map((course: Course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    pinned={false}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="sp-section-empty-clean sp-pinned-empty">
-              <span className="sp-pinned-empty-title">No Pinned Courses</span>
-              <button
-                type="button"
-                className="sp-pinned-explore-btn"
-                onClick={() => nav.switchTab(1)}
-              >
-                <span>Explore courses</span>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="4" y1="12" x2="20" y2="12" />
-                  <polyline points="14 6 20 12 14 18" />
-                </svg>
-              </button>
-            </div>
-          )
-        ) : (
-          <div className="sp-pinned-grid sp-pinned-strip">
-            {pins.data.slice(0, cols).map((course: Course) => (
-              <CourseCard key={course.id} course={course} pinned={true} />
-            ))}
-          </div>
-        ))}
+      <SectionHeader icon="/svgs/pin_inactive_black.svg" title="Pinned"
+        onSeeAll={onTap} />
+      <div style={{height: 16}} />
+      {(pins.status === "loading" || pins.status === "initial") && <PinnedGridSkeleton count={cols} />}
+      {pins.status === "failure" && <div className="sp-pin-error">
+        <ErrorOutlineIcon size={32} style={{color: "red"}} />
+        <div className="err-title">Unable to load pins</div>
+        <div className="err-sub">{pins.message}</div>
+        <button type="button" className="sp-text-btn" onClick={() => void getPins()}>Retry pinned courses</button>
+      </div>}
+      {pins.status === "loaded" && pins.data.length > 0 && <div className="sp-pinned-grid sp-pinned-strip">{pins.data.slice(0, cols).map(course => <CourseCard key={course.id} course={course} pinned={true} />)}</div>}
+      {pins.status === "loaded" && pins.data.length === 0 && !showSuggestions && (suggestionsLoading
+        ? <PinnedGridSkeleton count={cols} />
+        : <button type="button" className="sp-pinned-explore-btn" onClick={() => nav.switchTab(1)}>Explore courses</button>)}
+      {showSuggestions && <section className="sp-home-suggestions" aria-label="Suggested pins">
+        <h3 className="sp-suggested-pins-title">Suggested pins</h3>
+        <div className="sp-pinned-grid sp-pinned-strip">{suggestedCourses.slice(0, cols).map(course => <CourseCard key={course.id} course={course} pinned={false} />)}</div>
+      </section>}
     </div>
-  );
+  </>;
 }
 
 interface ListSectionProps {

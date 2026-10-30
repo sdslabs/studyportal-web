@@ -337,7 +337,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ) {
             return {
               ok: false,
-              message: "This project is full (max 200 files) — remove some files or create a new project",
+              message: "This project is full (max 200 files). Remove some files or create a new project",
             };
           }
           return { ok: false, message: e.message };

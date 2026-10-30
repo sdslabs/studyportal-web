@@ -1,3 +1,4 @@
+import { cardBackground } from "../theme/cardPalette";
 /// Ports of branch_card.dart and course_card(_view).dart.
 import { useState } from "react";
 import type { Branch, Course } from "../types";
@@ -37,7 +38,7 @@ export function BranchCard({
   return (
     <div
       className="sp-course-card sp-branch-card"
-      style={{ background: color }}
+      style={{ background: cardBackground(color) }}
       onClick={() =>
         nav.push({
           type: "courseList",
@@ -149,7 +150,7 @@ export function CourseCard({
   return (
     <div
       className="sp-course-card"
-      style={{ background: cardColor }}
+      style={{ background: cardBackground(cardColor) }}
       onClick={() => nav.push({ type: "filesList", courseCode: course.courseCode })}
     >
       <CardPattern />

@@ -1,3 +1,4 @@
+import { isAppShortcut, shortcutLabel, shortcutTargetAvailable } from "../../utils/shortcuts";
 /// Global header search: departments, courses and the user's own files from
 /// anywhere in the site — the studocu-style omnibox. Results open with
 /// Enter / click; ArrowUp / ArrowDown move through them.
@@ -106,6 +107,17 @@ export function GlobalSearch({
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!isAppShortcut(event, "k") || !shortcutTargetAvailable(inputRef.current)) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
 
   useEffect(() => {
     if (!open || catalog != null) return;
@@ -123,7 +135,7 @@ export function GlobalSearch({
   const q = query.trim().toLowerCase();
 
   const groups = useMemo(() => {
-    if (q.length < 2 || catalog == null)
+    if (q.length === 0 || catalog == null)
       return [] as { title: string; hits: Hit[] }[];
 
     const scoredCourses: { score: number; course: Course }[] = [];
@@ -252,14 +264,14 @@ export function GlobalSearch({
       inputRef.current?.blur();
       return;
     }
-    if (!open) return;
+    if (!open || q.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, flat.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === "Enter" && flat[active] != null && q.length >= 2) {
+    } else if (e.key === "Enter" && flat[active] != null && q.length > 0) {
       e.preventDefault();
       openHit(flat[active]);
     }
@@ -287,6 +299,8 @@ export function GlobalSearch({
           value={query}
           placeholder={placeholder ?? "Search departments, courses or your files..."}
           aria-label="Search StudyPortal"
+          aria-keyshortcuts="Control+k Meta+k"
+          title={`Search (${shortcutLabel("k")})`}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
@@ -294,6 +308,7 @@ export function GlobalSearch({
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
         />
+        {query === "" && <kbd className="sp-search-shortcut" aria-hidden="true">{shortcutLabel("k")}</kbd>}
         {query !== "" && (
           <button
             className="sp-gsearch-clear"
@@ -310,17 +325,12 @@ export function GlobalSearch({
         )}
       </div>
 
-      {open && (
+      {open && q.length > 0 && (
         <div className="sp-gsearch-panel" role="listbox">
           {error ? (
             <div className="sp-gsearch-hint" role="alert">
               Unable to load catalogue. {error}
               <button type="button" className="sp-text-btn" onClick={() => setAttempt(n => n + 1)}>Retry search</button>
-            </div>
-          ) : q.length < 2 ? (
-            <div className="sp-gsearch-hint">
-              Type at least two characters — try a course code like MA-201,
-              a department, or a file you recently opened.
             </div>
           ) : flat.length === 0 ? (
             <div className="sp-gsearch-hint">

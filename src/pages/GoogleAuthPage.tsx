@@ -1,3 +1,4 @@
+import { AppearanceControl } from "../components/AppearanceControl";
 import { useAuth } from "../auth/AuthContext";
 import { useSPSnackbar } from "../services/snackbar";
 import { SPMaterialButton } from "../components/SPMaterialButton";
@@ -21,7 +22,7 @@ export function GoogleAuthPage() {
     <div className="sp-auth-page">
       <div className="sp-auth-brand">
         <div className="row">
-          <img src="/svgs/logo.png" alt="" />
+          <img src="/brand/studyportal-white.svg" alt="" />
           <div className="sp-auth-brand-text">
             <span>StudyPortal</span>
           </div>
@@ -43,8 +44,9 @@ export function GoogleAuthPage() {
         </ul>
       </div>
       <div className="sp-auth-panel">
+        <div className="sp-auth-appearance"><AppearanceControl /></div>
         <div className="sp-auth-column">
-          <img className="sp-auth-logo" src="/svgs/logo.png" alt="StudyPortal" />
+          <img className="sp-auth-logo" src="/brand/studyportal.svg" alt="StudyPortal" />
           <h2>Sign in to StudyPortal</h2>
           <p className="sp-auth-sub">
             Use your institute Google account to continue

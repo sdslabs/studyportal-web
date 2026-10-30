@@ -37,7 +37,7 @@ beforeEach(() => {
   });
 });
 
-function renderFileTile(file: SPFile = mockFile) {
+function renderFileTile(file: SPFile = mockFile, isBookmarked = false, bookmarkReady = true) {
   const uiHostValue = {
     openPreview: vi.fn(),
     openReportSheet: vi.fn(),
@@ -51,7 +51,7 @@ function renderFileTile(file: SPFile = mockFile) {
       <SnackbarProvider>
         <StoreProvider>
           <UIHostContext.Provider value={uiHostValue}>
-            <FileTile file={file} isBookmarked={false} />
+            <FileTile file={file} isBookmarked={isBookmarked} bookmarkReady={bookmarkReady} />
           </UIHostContext.Provider>
         </StoreProvider>
       </SnackbarProvider>
@@ -60,6 +60,28 @@ function renderFileTile(file: SPFile = mockFile) {
 }
 
 describe("FileTile Likes", () => {
+  it("bookmarks from the action row without opening the overflow menu", async () => {
+    const save = vi.spyOn(remoteDataSource, "addBookmark").mockResolvedValue();
+    vi.spyOn(remoteDataSource, "fetchBookmarks").mockResolvedValue([mockFile]);
+    renderFileTile();
+    await waitFor(() => expect(authDataSource.getCurrentUser).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", {name: "Bookmark"}));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(mockFile.id));
+    expect(document.querySelector(".sp-popup-menu")).toBeNull();
+  });
+  it("can remove an existing bookmark and disables the action while bookmarks load", async () => {
+    const remove = vi.spyOn(remoteDataSource, "removeBookmark").mockResolvedValue();
+    vi.spyOn(remoteDataSource, "fetchBookmarks").mockResolvedValue([]);
+    const view = renderFileTile(mockFile, true);
+    expect(screen.getByRole("button", {name: "Remove bookmark"})).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(authDataSource.getCurrentUser).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", {name: "Remove bookmark"}));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(mockFile.id));
+    view.unmount();
+    renderFileTile(mockFile, false, false);
+    expect(screen.getByRole("button", {name: "Bookmark"})).toBeDisabled();
+  });
+
   it("renders like button with initial count", () => {
     renderFileTile();
     const likeBtn = screen.getByRole("button", { name: "Like" });
@@ -138,6 +160,7 @@ describe("FileTile Likes", () => {
     const popup = document.querySelector(".sp-popup-menu");
     expect(popup).toBeInTheDocument();
     expect(popup?.textContent).not.toContain("Like");
+    expect(popup?.textContent).not.toContain("Bookmark");
     expect(screen.getByRole("button", { name: "Bookmark" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save to Project" })).toBeInTheDocument();
   });

@@ -35,6 +35,7 @@ export function FileTile({
   const downloadSnack = useDownloadSnackbar();
   const uiHost = useUIHost();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const opening = useRef<AbortController | null>(null);
   useEffect(() => () => opening.current?.abort(), []);
 
@@ -115,20 +116,21 @@ export function FileTile({
   }
 
   async function toggleBookmarkAction() {
-    const result = await store.toggleBookmark(file.id, !isBookmarked);
-    if (result.ok) {
-      snackbar(
-        isBookmarked
-          ? "Bookmark removed successfully"
-          : "Bookmark added successfully",
-      );
-    } else {
-      const msg =
-        result.message.includes("Too many requests") || result.message.includes("429")
+    if (!bookmarkReady || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      const result = await store.toggleBookmark(file.id, !isBookmarked);
+      if (result.ok) {
+        snackbar(isBookmarked ? "Bookmark removed successfully" : "Bookmark added successfully");
+      } else {
+        const msg = result.message.includes("Too many requests") || result.message.includes("429")
           ? "Too many requests. Please wait a moment and try again."
           : `${isBookmarked ? "Failed to remove bookmark" : "Failed to bookmark"}: ${result.message.replace(/^Error:\s*/, "")}`;
-      snackbar(msg);
-    }
+        snackbar(msg);
+      }
+    } catch {
+      snackbar("Unable to update bookmark. Please try again.");
+    } finally {setBookmarkBusy(false);}
   }
 
   return (
@@ -189,6 +191,13 @@ export function FileTile({
           {likesCount > 0 && <span className="sp-like-count">{likesCount}</span>}
         </button>
 
+        <button type="button" className={`sp-file-bookmark-btn${isBookmarked ? " bookmarked" : ""}`}
+          aria-label={isBookmarked ? "Remove bookmark" : "Bookmark"} title={isBookmarked ? "Remove bookmark" : "Bookmark"}
+          aria-pressed={isBookmarked} disabled={!bookmarkReady || bookmarkBusy}
+          onClick={event => {event.stopPropagation(); void toggleBookmarkAction();}}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill={isBookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z" /></svg>
+        </button>
+
         <div className="sp-popup-anchor">
           <button
             className="sp-dots-btn"
@@ -198,25 +207,10 @@ export function FileTile({
               setMenuOpen((v) => !v);
             }}
           >
-            <img src="/svgs/more_vertical_dots_black.svg" alt="" width={16} height={16} />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
           </button>
           {menuOpen && (
             <SPopupMenu onClose={() => setMenuOpen(false)}>
-              <button
-                className="sp-popup-item"
-                disabled={!bookmarkReady}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenuOpen(false);
-                  void toggleBookmarkAction();
-                }}
-              >
-                <img
-                  src={isBookmarked ? "/svgs/bookmark_filled.svg" : "/svgs/bookmark.svg"}
-                  alt=""
-                />
-                <span>{isBookmarked ? "Remove" : "Bookmark"}</span>
-              </button>
               <button
                 className="sp-popup-item"
                 onClick={(e) => {
@@ -276,7 +270,7 @@ export function FileTile({
                   void download();
                 }}
               >
-                <img src="/svgs/download_icon.svg" alt="" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg>
                 <span>Download</span>
               </button>
               <button
@@ -287,7 +281,7 @@ export function FileTile({
                   uiHost.openReportSheet(file);
                 }}
               >
-                <img src="/svgs/report_icon.svg" alt="" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z" /><path d="M12 9v5m0 3h.01" /></svg>
                 <span>Report</span>
               </button>
             </SPopupMenu>

@@ -1,3 +1,5 @@
+import { displayName } from "../utils/displayName";
+import { AppearanceControl } from "../components/AppearanceControl";
 import { YearPicker } from "../components/YearPicker";
 /// Ports of profile_page.dart (+ action_buttons.dart / profile_button.dart),
 /// upload_page.dart, request_page.dart and activity_page.dart.
@@ -69,7 +71,7 @@ export function ProfilePage() {
               )}
             </div>
             <div className="sp-profile-details">
-              <div className="sp-profile-name">{user.name.toUpperCase()}</div>
+              <div className="sp-profile-name">{displayName(user.name)}</div>
               <div className="sp-profile-email">{user.email}</div>
             </div>
           </div>
@@ -80,7 +82,7 @@ export function ProfilePage() {
           <div className="sp-profile-actions-wrapper">
             <ActionButtons />
             <div className="sp-profile-sdslabs-footer">
-              <img src="/svgs/sdslabs.svg" alt="Made with ❤️ by SDSLabs" />
+              <span className="sp-footer-credit">Made with ❤️ by SDSLabs</span>
             </div>
           </div>
         </div>
@@ -131,6 +133,7 @@ function ActionButtons() {
   const { logout } = useAuth();
   return (
     <div className="sp-action-buttons">
+      <div className="sp-profile-appearance"><span>Appearance</span><AppearanceControl /></div>
       <ProfileButtonRow
         icon="/svgs/upload.svg"
         mainText="Upload Files"

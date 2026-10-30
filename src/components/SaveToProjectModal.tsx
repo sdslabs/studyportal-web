@@ -100,7 +100,7 @@ export function SaveToProjectModal({
           err.status === 422 &&
           (err.message.toLowerCase().includes("project is full") || err.message.toLowerCase().includes("max 200 files"))
         ) {
-          snackbar("This project is full (max 200 files) — remove some files or create a new project");
+          snackbar("This project is full (max 200 files). Remove some files or create a new project");
         } else {
           snackbar(err.message || "Failed to update project. Please try again.");
         }
@@ -129,7 +129,7 @@ export function SaveToProjectModal({
           addErr.status === 422 &&
           (addErr.message.toLowerCase().includes("project is full") || addErr.message.toLowerCase().includes("max 200 files"))
         ) {
-          snackbar("This project is full (max 200 files) — remove some files or create a new project");
+          snackbar("This project is full (max 200 files). Remove some files or create a new project");
         } else if (addErr instanceof ServerException) {
           snackbar(addErr.message);
         }

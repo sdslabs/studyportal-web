@@ -1,3 +1,5 @@
+import { useHomeGreeting } from "../utils/greetings";
+import { displayName } from "../utils/displayName";
 /// Port of home_page.dart and the four see-all pages, laid out as website
 /// pages: greeting strip with quick actions, section cards with header-row
 /// links, breadcrumbled see-all pages.
@@ -120,14 +122,15 @@ export function HomePage() {
   const { recentFiles, bookmarks, downloads } = store;
 
   const user = store.user.status === "loaded" ? store.user.data : null;
-  const firstName = user != null ? user.name.split(" ")[0] : null;
+  const firstName = user != null ? displayName(user.name).split(" ")[0] : null;
+  const greeting = useHomeGreeting(user?.id ?? null, firstName, recentFiles.status === "loaded" || recentFiles.status === "failure", recentFiles.status === "loaded" && recentFiles.data.length > 0);
 
   return (
     <div className="sp-page sp-home-page">
       <div className="sp-page-header sp-home-head">
         <div className="sp-page-title sp-mobile-title">Home</div>
         <div className="sp-page-title sp-desktop-title">
-          {firstName != null ? `Good to see you, ${firstName}` : "Home"}
+          {greeting}
         </div>
         <div className="sp-page-subtitle">
           Your pinned courses and study material at one place.
@@ -201,8 +204,6 @@ function FailurePage({
   );
 }
 
-import { useBranchSuggestedCourses } from "../services/branchSuggestions";
-
 export function SeeAllPinnedPage() {
   const store = useStore();
   const nav = useDestinationNav();
@@ -210,10 +211,7 @@ export function SeeAllPinnedPage() {
     void store.getPins();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { pins, user } = store;
-  const userEmail = user.status === "loaded" ? user.data.email : null;
-  const shouldSuggest = pins.status === "loaded" && pins.data.length === 0;
-  const { suggestedCourses } = useBranchSuggestedCourses(userEmail, shouldSuggest);
+  const { pins } = store;
 
   if (pins.status === "failure")
     return (
@@ -229,47 +227,8 @@ export function SeeAllPinnedPage() {
     <div className="sp-page">
       <PageHead title="Pinned courses" trail={["Pinned"]} />
       {pins.data.length === 0 ? (
-        suggestedCourses.length > 0 ? (
-          <div className="sp-box" style={{ margin: "20px 0", padding: "20px 16px" }}>
-            <div className="sp-pinned-suggestions-head" style={{ marginBottom: 16 }}>
-              <span className="sp-pinned-suggestions-sub">
-                Suggested for you
-              </span>
-              <button
-                type="button"
-                className="sp-pinned-explore-btn"
-                onClick={() => nav.switchTab(1)}
-              >
-                <span>Explore all</span>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="4" y1="12" x2="20" y2="12" />
-                  <polyline points="14 6 20 12 14 18" />
-                </svg>
-              </button>
-            </div>
-            <ScrollSection scroll maxHeight={null}>
-              {suggestedCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  pinned={false}
-                />
-              ))}
-            </ScrollSection>
-          </div>
-        ) : (
-          <div className="sp-box sp-section-empty-clean sp-pinned-empty" style={{ margin: "20px auto", maxWidth: 540 }}>
-            <span className="sp-pinned-empty-title">No Pinned Courses</span>
+          <div className="sp-box sp-section-empty-clean sp-pinned-empty" style={{ margin: "20px 0", width: "100%" }}>
+            <span className="sp-pinned-empty-title">No pins here</span>
             <button
               type="button"
               className="sp-pinned-explore-btn"
@@ -292,7 +251,6 @@ export function SeeAllPinnedPage() {
               </svg>
             </button>
           </div>
-        )
       ) : (
         <ScrollSection scroll maxHeight={null}>
           {pins.data.map((course) => (

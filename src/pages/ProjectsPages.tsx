@@ -576,6 +576,10 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
           title={project.name}
           action={
             <div className="sp-project-detail-actions">
+              <button type="button" className="sp-btn-primary sp-head-action-btn" onClick={() => nav.switchTab(1)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Add files
+              </button>
               <button
                 type="button"
                 className="sp-btn-secondary sp-head-action-btn"
@@ -606,12 +610,7 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
           }
         />
 
-        {/* Project Meta Description if present */}
-        {project.description && (
-          <div className="sp-project-meta-card">
-            <p className="sp-project-desc-text">{project.description}</p>
-          </div>
-        )}
+        {project.description && <p className="sp-project-description">{project.description}</p>}
 
         {/* Files Section matching FileTabs + Multi-select Types + Course Dropdown */}
         <ProjectFilesSection
