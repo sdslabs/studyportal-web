@@ -5,8 +5,8 @@ const key = "studyportal-theme";
 const event = "studyportal-appearance";
 let preference: Appearance = readSaved();
 function readSaved(): Appearance {
-  try { const value = localStorage.getItem(key); return value === "light" || value === "dark" ? value : "system"; }
-  catch { return "system"; }
+  try { const value = localStorage.getItem(key); return value === "light" || value === "dark" || value === "system" ? value : "dark"; }
+  catch { return "dark"; }
 }
 function apply() {
   const dark = preference === "dark" || (preference === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);

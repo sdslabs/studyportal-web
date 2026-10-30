@@ -37,8 +37,8 @@
   background: var(--sp-soft-surface); color: var(--sp-grey); cursor: pointer;
 }
 .sp-theme-thumb { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0003; transition: transform .18s ease; }
-.sp-appearance-control[aria-checked="true"] { background: var(--sp-primary-bg); border-color: var(--sp-primary-bg); color: white; }
-.sp-appearance-control[aria-checked="true"] .sp-theme-thumb { transform: translateX(32px); }
+.sp-appearance-control[aria-checked="true"] { background: #353535; border-color: #555; color: #ccc; }
+.sp-appearance-control[aria-checked="true"] .sp-theme-thumb { transform: translateX(32px); background: #dedede; }
 .sp-appearance-control svg { position: relative; z-index: 1; pointer-events: none; }
 .sp-appearance-control .sp-theme-sun { color: #454545; }
 .sp-appearance-control[aria-checked="true"] .sp-theme-moon { color: #454545; }
