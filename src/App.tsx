@@ -244,8 +244,7 @@ function UIOverlays({ children }: { children: React.ReactNode }) {
                 className="sp-text-btn"
                 onClick={() => {
                   setSuccess(null);
-                  // Switch to Profile tab (tab 3) and show Activity page with side nav intact
-                  TabNavigator.switchTab(3, { type: "activity" });
+                  TabNavigator.push({ type: "activity" });
                 }}
               >
                 Check Status

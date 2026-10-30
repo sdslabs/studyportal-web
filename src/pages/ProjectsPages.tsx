@@ -184,7 +184,9 @@ export function ProjectsListPage() {
             </div>
             <form onSubmit={(e) => void handleEditProject(e)} className="sp-dialog-form">
               <div className="sp-form-group">
-                <label htmlFor="edit-project-name">Project Title *</label>
+                <label htmlFor="edit-project-name">
+                  Project Title <span style={{ color: "#ef4444" }}>*</span>
+                </label>
                 <input
                   id="edit-project-name"
                   type="text"
@@ -651,7 +653,9 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
             </div>
             <form onSubmit={(e) => void handleEditSubmit(e)} className="sp-dialog-form">
               <div className="sp-form-group">
-                <label htmlFor="detail-project-name">Project Title *</label>
+                <label htmlFor="detail-project-name">
+                  Project Title <span style={{ color: "#ef4444" }}>*</span>
+                </label>
                 <input
                   id="detail-project-name"
                   type="text"

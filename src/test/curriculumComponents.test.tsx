@@ -317,7 +317,9 @@ describe("Curriculum Components UI & UX", () => {
     fireEvent.change(yearSelect, { target: { value: "2022" } });
     expect(screen.queryByText("Mid-Term 2024 Exam.pdf")).not.toBeInTheDocument();
     expect(screen.queryByText("End-Term 2023 Exam.pdf")).not.toBeInTheDocument();
-    expect(screen.getByText("No files found for 2022")).toBeInTheDocument();
+    expect(screen.queryByText("No files found for 2022")).not.toBeInTheDocument();
+    expect(screen.getByText("Not able to find what you want?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Request files for CS-201/i })).toBeInTheDocument();
 
     // Reset to All Years
     fireEvent.change(yearSelect, { target: { value: "" } });

@@ -514,7 +514,9 @@ export function ProjectsHomeSection({
             </div>
             <form onSubmit={(e) => void handleEditSubmit(e)} className="sp-dialog-form">
               <div className="sp-form-group">
-                <label htmlFor="home-edit-project-name">Project Title *</label>
+                <label htmlFor="home-edit-project-name">
+                  Project Title <span style={{ color: "#ef4444" }}>*</span>
+                </label>
                 <input
                   id="home-edit-project-name"
                   type="text"

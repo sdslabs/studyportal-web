@@ -63,7 +63,9 @@ export function CreateProjectModal({ onClose, onCreated }: {
         </div>
         <form onSubmit={(e) => void handleCreateProject(e)} className="sp-dialog-form">
           <div className="sp-form-group">
-            <label htmlFor="create-project-name">Project Title *</label>
+            <label htmlFor="create-project-name">
+              Project Title <span style={{ color: "#ef4444" }}>*</span>
+            </label>
             <input
               id="create-project-name"
               type="text"

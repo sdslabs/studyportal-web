@@ -112,8 +112,13 @@ export const RootNavigator = {
 
 type TabSwitchListener = (index: number, page?: SPPage) => void;
 let tabSwitchListener: TabSwitchListener | null = null;
+type DestinationPushListener = (page: SPPage) => void;
+let destinationPushListener: DestinationPushListener | null = null;
 
 export const TabNavigator = {
+  push(page: SPPage): void {
+    destinationPushListener?.(page);
+  },
   switchTab(index: number, page?: SPPage): void {
     tabSwitchListener?.(index, page);
   },
@@ -278,11 +283,13 @@ export function StudyPortalMain({
     rootStackListener = (rootStack) =>
       commit({ ...navRef.current, rootStack: [...rootStack] });
     tabSwitchListener = (index, page) => switchTab(index, page);
+    destinationPushListener = (page) => push(page);
     return () => {
       rootStackListener = null;
       tabSwitchListener = null;
+      destinationPushListener = null;
     };
-  }, [commit, switchTab]);
+  }, [commit, switchTab, push]);
 
   const rootNavValue = useMemo(
     () => ({

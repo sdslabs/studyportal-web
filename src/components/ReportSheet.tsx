@@ -104,9 +104,13 @@ export function ReportSheet({
         </div>
 
         <div className="sp-report-desc-label">
-          {selected.has("other")
-            ? "Please specify the issue (Required)*"
-            : "Report description (Optional)"}
+          {selected.has("other") ? (
+            <>
+              Please specify the issue <span style={{ color: "#ef4444" }}>*</span>
+            </>
+          ) : (
+            "Report description (Optional)"
+          )}
         </div>
         <textarea
           className="sp-textarea"

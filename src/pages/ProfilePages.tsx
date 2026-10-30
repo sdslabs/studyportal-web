@@ -376,6 +376,7 @@ function UploadPageInner() {
     !isNaN(parsedYear) &&
     parsedYear >= 1990 &&
     parsedYear <= currentYear;
+  const isDescriptionWhitespaceOnly = description.length > 0 && description.trim() === "";
 
   const canSubmit =
     selectedCourse != null &&
@@ -543,7 +544,9 @@ function UploadPageInner() {
                 )}
                 <div className="sp-format-note">*Supported format: PDF</div>
 
-                <div className="sp-form-label">Department</div>
+                <div className="sp-form-label">
+                  Department <span style={{ color: "#ef4444" }}>*</span>
+                </div>
                 {bst.status === "loading" ||
                 bst.status === "initial" ? (
                   <div style={{ textAlign: "center" }}>
@@ -570,7 +573,9 @@ function UploadPageInner() {
                   />
                 )}
 
-                <div className="sp-form-label">Course Code</div>
+                <div className="sp-form-label">
+                  Course Code <span style={{ color: "#ef4444" }}>*</span>
+                </div>
                 {selectedBranch == null ? (
                   <Dropdown<Course>
                     value={null}
@@ -635,7 +640,9 @@ function UploadPageInner() {
                   }}
                 />
 
-                <div className="sp-form-label">Select File Type</div>
+                <div className="sp-form-label">
+                  Select File Type <span style={{ color: "#ef4444" }}>*</span>
+                </div>
                 <RequestedFileTabs filetype={setFileType} />
 
                 <div className="sp-form-label">
@@ -658,13 +665,20 @@ function UploadPageInner() {
                   </div>
                 )}
 
-                <div className="sp-form-label">File Description</div>
+                <div className="sp-form-label">
+                  File Description <span style={{ color: "#ef4444" }}>*</span>
+                </div>
                 <textarea
                   className="sp-textarea"
                   placeholder=" Eg: Previous year quiz papers..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
+                {isDescriptionWhitespaceOnly && (
+                  <div className="sp-field-error" style={{ marginTop: 4 }}>
+                    Description cannot be whitespace only
+                  </div>
+                )}
 
                 <button
                   className={`sp-elev-btn${canSubmit ? " enabled" : ""}`}
@@ -719,7 +733,8 @@ function RequestPageInner() {
         )
       : [];
 
-  const canSubmit = selectedCourse != null && description !== "";
+  const isWhitespaceOnly = description.length > 0 && description.trim() === "";
+  const canSubmit = selectedCourse != null && description.trim() !== "";
 
   async function submit() {
     if (!canSubmit || submitting || selectedCourse == null) return;
@@ -728,7 +743,7 @@ function RequestPageInner() {
       await remoteDataSource.sendFileRequest({
         name: selectedCourse.courseCode,
         type: fileType,
-        description,
+        description: description.trim(),
       });
       setSubmitting(false);
       nav.pop();
@@ -772,7 +787,9 @@ function RequestPageInner() {
                 gap: 18,
               }}
             >
-              <div className="sp-form-label">Department</div>
+              <div className="sp-form-label">
+                Department <span style={{ color: "#ef4444" }}>*</span>
+              </div>
               {rst.status === "loading" ||
               rst.status === "initial" ? (
                 <div style={{ textAlign: "center" }}>
@@ -798,7 +815,9 @@ function RequestPageInner() {
                 />
               )}
 
-              <div className="sp-form-label">Course Code</div>
+              <div className="sp-form-label">
+                Course Code <span style={{ color: "#ef4444" }}>*</span>
+              </div>
               {selectedBranch == null ? (
                 <Dropdown<Course>
                   value={null}
@@ -827,16 +846,25 @@ function RequestPageInner() {
                 />
               )}
 
-              <div className="sp-form-label">Select File Type</div>
+              <div className="sp-form-label">
+                Select File Type <span style={{ color: "#ef4444" }}>*</span>
+              </div>
               <RequestedFileTabs filetype={setFileType} />
 
-              <div className="sp-form-label">File Description</div>
+              <div className="sp-form-label">
+                File Description <span style={{ color: "#ef4444" }}>*</span>
+              </div>
               <textarea
                 className="sp-textarea"
                 placeholder=" Eg: Previous year quiz papers..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
+              {isWhitespaceOnly && (
+                <div className="sp-field-error" style={{ marginTop: 4 }}>
+                  Description cannot be whitespace only
+                </div>
+              )}
 
               <button
                 className={`sp-elev-btn${canSubmit ? " enabled" : ""}`}

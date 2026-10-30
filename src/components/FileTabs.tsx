@@ -1,11 +1,12 @@
 /// Ports of filter_tab.dart, file_tabs.dart, custom_search_bar.dart,
 /// not_found_box.dart and file_scroll_section.dart.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FileType, SPFile } from "../types";
 import type { Loadable } from "../store/store";
 import { FileTile } from "./FileTile";
 import { SPSelect } from "./SPSelect";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
+import { CloseIcon } from "./icons";
 
 export const FILE_TYPE_TABS: { label: string; value: FileType }[] = [
   { label: "All", value: "notes" }, // index 0 handled specially in FileTabs
@@ -76,6 +77,7 @@ export function NotFoundBox({ screen }: { screen: string }) {
       <div className="line2">Request it and our team will look for “{screen}” material.</div>
       <button
         className="sp-btn-primary cta"
+        aria-label={`Request files for ${screen}`}
         onClick={() => nav.push({ type: "request" })}
       >
         Request files
@@ -132,8 +134,10 @@ export function FileTabs({
   buildTile: (file: SPFile) => React.ReactNode;
 }) {
   const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
   const [tab, setTab] = useState(0);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Available academic years for files in the current course
   const availableYears = useMemo(() => {
@@ -156,88 +160,89 @@ export function FileTabs({
   }, [allFiles]);
 
   const q = query.trim().toLowerCase();
-  const filtered = q === "" ? [] : allFiles.filter((f) => f.name.toLowerCase().includes(q));
 
   const visibleFiles = allFiles.filter((f) => {
+    const matchesQuery = q === "" || f.name.toLowerCase().includes(q);
     const matchesType = tab === 0 || f.type === TYPE_FILTERS[tab - 1];
     const matchesYear = selectedYear === null || f.year === selectedYear;
-    return matchesType && matchesYear;
+    return matchesQuery && matchesType && matchesYear;
   });
 
   return (
     <div>
-      <div className="sp-search-field">
+      <div className={`sp-search-field${focused ? " focused" : ""}`}>
         <span className="prefix">
           <img src="/svgs/search_icon.svg" alt="" width={20} height={20} />
         </span>
         <input
+          ref={inputRef}
           value={query}
           placeholder={`Search files in ${screen}`}
+          aria-label={`Search files in ${screen}`}
           onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setQuery("");
+            }
+          }}
         />
+        {query !== "" && (
+          <button
+            type="button"
+            className="sp-gsearch-clear"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+          >
+            <CloseIcon size={18} />
+          </button>
+        )}
       </div>
 
-      {q === "" && (
-        <>
-          <div className="sp-filter-tabs-bar">
-            <div className="sp-filter-tabs-scroll" role="tablist">
-              {FILE_TYPE_TABS.map((t, i) => (
-                <Chip
-                  key={t.label}
-                  title={t.label}
-                  selected={i === tab}
-                  onClick={() => setTab(i)}
-                />
-              ))}
-            </div>
+      <div className="sp-filter-tabs-bar">
+        <div className="sp-filter-tabs-scroll" role="tablist">
+          {FILE_TYPE_TABS.map((t, i) => (
+            <Chip
+              key={t.label}
+              title={t.label}
+              selected={i === tab}
+              onClick={() => setTab(i)}
+            />
+          ))}
+        </div>
 
-            <div className="sp-file-year-dropdown-container">
-              <SPSelect
-                id="sp-file-year-select"
-                aria-label="Filter files by year"
-                variant="filter"
-                value={selectedYear !== null ? String(selectedYear) : ""}
-                placeholder="All Years"
-                options={[
-                  { value: "", label: "All Years" },
-                  ...availableYears.map((yr) => ({
-                    value: String(yr),
-                    label: String(yr),
-                  })),
-                ]}
-                onChange={(val) => {
-                  setSelectedYear(val === "" ? null : Number(val));
-                }}
-              />
-            </div>
-          </div>
-
-          {/* IndexedStack semantics: only the selected pane renders. */}
-          <FileScrollSection
-            files={visibleFiles.map(buildTile)}
-            emptyMessage={selectedYear ? `No files found for ${selectedYear}` : "No files found"}
+        <div className="sp-file-year-dropdown-container">
+          <SPSelect
+            id="sp-file-year-select"
+            aria-label="Filter files by year"
+            variant="filter"
+            value={selectedYear !== null ? String(selectedYear) : ""}
+            placeholder="All Years"
+            options={[
+              { value: "", label: "All Years" },
+              ...availableYears.map((yr) => ({
+                value: String(yr),
+                label: String(yr),
+              })),
+            ]}
+            onChange={(val) => {
+              setSelectedYear(val === "" ? null : Number(val));
+            }}
           />
-        </>
+        </div>
+      </div>
+
+      {visibleFiles.length > 0 && (
+        <FileScrollSection files={visibleFiles.map(buildTile)} />
       )}
 
-      {q !== "" && (
+      {(visibleFiles.length === 0 || q !== "") && (
         <>
-          <div style={{ height: 12 }} />
-          {filtered.length > 0 && (
-            <>
-              <div className="sp-search-results-title">
-                Matching files in {screen}
-              </div>
-              <div style={{ height: 8 }} />
-              <div className="sp-search-results-box">
-                {filtered.map((file) => (
-                  <div key={`${file.id}-${file.name}`} style={{ width: "100%", paddingBottom: 4 }}>
-                    {buildTile(file)}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          {visibleFiles.length > 0 && <div style={{ height: 16 }} />}
           <NotFoundBox screen={screen} />
           <div style={{ height: 20 }} />
         </>
