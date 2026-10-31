@@ -2783,9 +2783,10 @@ body.sp-dark .sp-dept-select {
     color 0.15s ease;
 }
 .sp-explore-tab.selected {
-  background: var(--sp-surface);
+  background: #ffffff;
   color: var(--sp-royal-blue);
-  box-shadow: var(--sp-shadow-sm);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 /* ScrollSection grid */
@@ -4614,10 +4615,10 @@ body.sp-dark .sp-activity-submitted-by .submitter {
     transition: all 0.15s ease;
   }
   .sp-explore-tab.selected {
-    background: var(--sp-surface);
+    background: #ffffff;
     font-weight: 600;
-    color: var(--sp-body-text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    color: var(--sp-royal-blue);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
   }
 
   /* Square Course, Branch & Project Cards */

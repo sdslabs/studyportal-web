@@ -371,7 +371,7 @@ export function ProjectsHomeSection({
         icon="/svgs/projects_icon_inactive.svg"
         title="Projects & Collections"
         onSeeAll={projects.status !== "loading" && projects.status !== "failure"
-          ? onSeeAll ?? (() => nav.push({ type: "projects" }))
+          ? onSeeAll ?? (() => nav.switchTab(2))
           : undefined}
       />
       <div style={{ height: 16 }} />

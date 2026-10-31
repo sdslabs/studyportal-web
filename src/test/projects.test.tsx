@@ -253,7 +253,7 @@ describe("Projects Feature", () => {
       });
 
       fireEvent.click(screen.getByText("See all"));
-      expect(mockPush).toHaveBeenCalledWith({ type: "projects" });
+      expect(mockSwitchTab).toHaveBeenCalledWith(2);
     });
   });
 
@@ -418,12 +418,11 @@ describe("Projects Feature", () => {
   });
 
   describe("ProjectDetailPage", () => {
-    it("opens Explore from Add files instead of a separate picker", async () => {
+    it("does not render an Add files button in ProjectDetailPage", async () => {
       vi.spyOn(remoteDataSource, "fetchProject").mockResolvedValue(dummyProject);
       renderWithProviders(<ProjectDetailPage projectId="proj-1" />);
-      fireEvent.click(await screen.findByRole("button", {name: "Add files"}));
-      expect(mockSwitchTab).toHaveBeenCalledWith(1);
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await screen.findByText("Mid terms eco");
+      expect(screen.queryByRole("button", { name: "Add files" })).not.toBeInTheDocument();
     });
 
     it("renders project files in a grid with course badges", async () => {

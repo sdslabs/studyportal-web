@@ -576,10 +576,6 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
           title={project.name}
           action={
             <div className="sp-project-detail-actions">
-              <button type="button" className="sp-btn-primary sp-head-action-btn" onClick={() => nav.switchTab(1)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Add files
-              </button>
               <button
                 type="button"
                 className="sp-btn-secondary sp-head-action-btn"

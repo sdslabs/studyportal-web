@@ -143,7 +143,7 @@ export function HomePage() {
 
       <PinnedSection onTap={() => nav.push({ type: "seeAllPinned" })} />
       <div style={{ height: 24 }} />
-      <ProjectsHomeSection onSeeAll={() => nav.push({ type: "projects" })} />
+      <ProjectsHomeSection onSeeAll={() => nav.switchTab(2)} />
       <div style={{ height: 24 }} />
       <RecentSection
         state={recentFiles}

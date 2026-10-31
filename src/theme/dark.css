@@ -56,7 +56,8 @@
 :root[data-theme="dark"] :is(.sp-side-tile:not(.selected), .sp-bottom-nav-item, .sp-account-item, .sp-search-field .prefix, .sp-file-actions, .sp-file-menu, .sp-icon-btn, .sp-back-btn, .sp-profile-button) img { filter: brightness(0) invert(1) brightness(.88); }
 :root[data-theme="dark"] .sp-side-tile:not(.selected) img { opacity: .72; }
 :root[data-theme="dark"] .sp-btn-primary:hover:not(:disabled) { background: var(--sp-primary-hover); }
-:root[data-theme="dark"] :is(.sp-auth-brand, .sp-pdf-preview-header) { background: #242424; }
+:root[data-theme="dark"] .sp-auth-brand { background: #242424; }
+:root[data-theme="dark"] .sp-pdf-preview-header { background: var(--sp-surface); border-bottom-color: rgba(255, 255, 255, 0.08); }
 :root[data-theme="dark"] :is(input, textarea, select) { color-scheme: dark; }
 :root[data-theme="dark"] :is(.sp-bone, .sp-loader-avatar, .sp-loader-line-a, .sp-loader-line-b) { background: linear-gradient(90deg, #292929 25%, #373737 50%, #292929 75%); background-size: 200% 100%; }
 :root[data-theme="dark"] :is(.sp-segmented, .sp-explore-tabs) { background: var(--sp-segment-track); }
@@ -90,11 +91,12 @@
 
 :root[data-theme="dark"] .sp-pdf-toolbar { background: #2b2b2b; border-color: #393939; }
 
-/* Active Activity filters need a distinct fill against the charcoal track. */
-:root[data-theme="dark"] .sp-activity-controls .sp-segmented .seg.selected {
+/* Active Activity filters and explore tabs need a distinct fill against the charcoal track. */
+:root[data-theme="dark"] :is(.sp-activity-controls .sp-segmented .seg.selected, .sp-explore-tab.selected) {
   background: var(--sp-primary-bg);
-  color: #f3f3f3;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 :root[data-theme="dark"] .sp-activity-controls .seg:not(.selected):hover {
   background: var(--sp-soft-surface);

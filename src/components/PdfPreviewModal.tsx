@@ -352,6 +352,18 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       .catch(() => {});
   }, [file.id, file.likesCount, file.likedByMe]);
 
+  useEffect(() => {
+    const handleLikeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ fileId: string; likesCount: number; likedByMe: boolean }>).detail;
+      if (detail && detail.fileId === file.id) {
+        setModalLikesCount(detail.likesCount);
+        setModalLiked(detail.likedByMe);
+      }
+    };
+    window.addEventListener("sp-file-like-changed", handleLikeChange);
+    return () => window.removeEventListener("sp-file-like-changed", handleLikeChange);
+  }, [file.id]);
+
   const handleToggleLikeModal = useCallback(async () => {
     if (modalLikePending.current) return;
     modalLikePending.current = true;
@@ -364,6 +376,13 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
     setModalLiked(nextLiked);
     setModalLikesCount(nextCount);
 
+    // Optimistically update file tiles throughout the app
+    window.dispatchEvent(
+      new CustomEvent("sp-file-like-changed", {
+        detail: { fileId: file.id, likesCount: nextCount, likedByMe: nextLiked },
+      }),
+    );
+
     try {
       const res = await store.toggleLike(file.id);
       if (res.ok && res.likesCount != null && res.likedByMe != null) {
@@ -372,11 +391,21 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       } else {
         setModalLiked(prevLiked);
         setModalLikesCount(prevCount);
+        window.dispatchEvent(
+          new CustomEvent("sp-file-like-changed", {
+            detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+          }),
+        );
         showToast(res.message || "Failed to update like", "error");
       }
     } catch {
       setModalLiked(prevLiked);
       setModalLikesCount(prevCount);
+      window.dispatchEvent(
+        new CustomEvent("sp-file-like-changed", {
+          detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+        }),
+      );
       showToast("Failed to update like", "error");
     } finally {
       modalLikePending.current = false;

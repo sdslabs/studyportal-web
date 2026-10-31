@@ -49,6 +49,18 @@ export function FileTile({
     setLiked(file.likedByMe ?? false);
   }, [file.likesCount, file.likedByMe]);
 
+  useEffect(() => {
+    const handleLikeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ fileId: string; likesCount: number; likedByMe: boolean }>).detail;
+      if (detail && detail.fileId === file.id) {
+        setLikesCount(detail.likesCount);
+        setLiked(detail.likedByMe);
+      }
+    };
+    window.addEventListener("sp-file-like-changed", handleLikeChange);
+    return () => window.removeEventListener("sp-file-like-changed", handleLikeChange);
+  }, [file.id]);
+
   async function handleToggleLike(e: React.MouseEvent) {
     e.stopPropagation();
     if (likePending.current) return;
@@ -62,6 +74,13 @@ export function FileTile({
     setLiked(nextLiked);
     setLikesCount(nextCount);
 
+    // Optimistically update all other tiles & sections displaying this file
+    window.dispatchEvent(
+      new CustomEvent("sp-file-like-changed", {
+        detail: { fileId: file.id, likesCount: nextCount, likedByMe: nextLiked },
+      }),
+    );
+
     try {
       const res = await store.toggleLike(file.id);
       if (res.ok && res.likesCount != null && res.likedByMe != null) {
@@ -70,11 +89,21 @@ export function FileTile({
       } else {
         setLiked(prevLiked);
         setLikesCount(prevCount);
+        window.dispatchEvent(
+          new CustomEvent("sp-file-like-changed", {
+            detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+          }),
+        );
         snackbar(res.message || "Failed to update like");
       }
     } catch {
       setLiked(prevLiked);
       setLikesCount(prevCount);
+      window.dispatchEvent(
+        new CustomEvent("sp-file-like-changed", {
+          detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+        }),
+      );
       snackbar("Failed to update like");
     } finally {
       likePending.current = false;

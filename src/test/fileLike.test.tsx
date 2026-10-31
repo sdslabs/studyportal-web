@@ -164,4 +164,54 @@ describe("FileTile Likes", () => {
     expect(screen.getByRole("button", { name: "Bookmark" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save to Project" })).toBeInTheDocument();
   });
+
+  it("updates UI in other sections when clicking like on one file instance", async () => {
+    vi.spyOn(remoteDataSource, "toggleLike").mockResolvedValue({
+      action: "liked",
+      likesCount: 6,
+      likedByMe: true,
+    });
+
+    const uiHostValue = {
+      openPreview: vi.fn(),
+      openReportSheet: vi.fn(),
+      openSaveToProject: vi.fn(),
+      showSuccess: vi.fn(),
+      showLogoutDialog: vi.fn(),
+    };
+
+    render(
+      <AuthProvider>
+        <SnackbarProvider>
+          <StoreProvider>
+            <UIHostContext.Provider value={uiHostValue}>
+              <div data-testid="section-recents">
+                <FileTile file={mockFile} isBookmarked={false} bookmarkReady={true} />
+              </div>
+              <div data-testid="section-bookmarks">
+                <FileTile file={mockFile} isBookmarked={true} bookmarkReady={true} />
+              </div>
+            </UIHostContext.Provider>
+          </StoreProvider>
+        </SnackbarProvider>
+      </AuthProvider>,
+    );
+
+    const recentsTile = screen.getByTestId("section-recents");
+    const bookmarksTile = screen.getByTestId("section-bookmarks");
+
+    expect(recentsTile.textContent).toContain("5");
+    expect(bookmarksTile.textContent).toContain("5");
+
+    const likeBtn = recentsTile.querySelector("button[title='Like']") as HTMLButtonElement;
+    expect(likeBtn).toBeDefined();
+
+    fireEvent.click(likeBtn);
+
+    await waitFor(() => {
+      expect(recentsTile.textContent).toContain("6");
+      expect(bookmarksTile.textContent).toContain("6");
+      expect(bookmarksTile.querySelector("button[title='Liked']")).toBeDefined();
+    });
+  });
 });
