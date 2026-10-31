@@ -1,5 +1,6 @@
+import { isAppShortcut, shortcutLabel, shortcutTargetAvailable } from "../../utils/shortcuts";
 import { AccountMenu } from "./AccountMenu";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SPBreakpoint } from "../../theme/breakpoints";
 import { useDestinationNav, type SPPage } from "../../navigation/StudyPortalMain";
 
@@ -141,6 +142,19 @@ export function SPSideNav({
 }) {
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
   const showLabels = expandedOverride ?? breakpoint === "expanded";
+  const sidebarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!isAppShortcut(event, "b") || !shortcutTargetAvailable(sidebarRef.current)) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      event.preventDefault();
+      setExpandedOverride(previous => !(previous ?? breakpoint === "expanded"));
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [breakpoint]);
+
   const nav = useDestinationNav();
 
   let activeKey: "home" | "explore" | "projects" | "upload" | "request" | "activity" = "home";
@@ -155,6 +169,7 @@ export function SPSideNav({
 
   return (
     <nav
+      ref={sidebarRef}
       id="sp-sidebar"
       className={`sp-side-nav${showLabels ? " expanded" : ""}`}
       aria-label="Primary"
@@ -199,7 +214,7 @@ export function SPSideNav({
       <div className="sp-side-toggle-row">
         <button type="button" className="sp-sidebar-toggle" onClick={() => setExpandedOverride(!showLabels)}
           aria-label={showLabels ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showLabels}
-          aria-controls="sp-sidebar" title={showLabels ? "Collapse sidebar" : "Expand sidebar"}>
+          aria-controls="sp-sidebar" aria-keyshortcuts="Control+b Meta+b" title={`${showLabels ? "Collapse sidebar" : "Expand sidebar"} (${shortcutLabel("b")})`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
             <path d={showLabels ? "m16 9-3 3 3 3" : "m13 9 3 3-3 3"} />

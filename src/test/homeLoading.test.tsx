@@ -79,7 +79,7 @@ describe("Home loading and authentication races", () => {
     await screen.findByRole("alert");
     expect(screen.getByText(/Request timed out/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Retry$/ }));
-    await screen.findByText("No Pinned Courses");
+    await screen.findByRole("button", {name: "Explore courses"});
     expect(authDataSource.checkAuth).toHaveBeenCalledTimes(2);
   });
 
@@ -90,7 +90,7 @@ describe("Home loading and authentication races", () => {
     vi.mocked(authDataSource.getCurrentUser).mockReturnValue(pendingProfile.promise);
     vi.mocked(remoteDataSource.fetchBookmarks).mockRejectedValueOnce(new Error("Temporary bookmark failure"));
     render(<StrictMode><App /></StrictMode>);
-    await screen.findByText("No Pinned Courses");
+    await screen.findByRole("button", {name: "Explore courses"});
     expect(await screen.findByText(/Temporary bookmark failure/)).toBeInTheDocument();
     const pinRequests = vi.mocked(remoteDataSource.fetchPins).mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Retry bookmarks" }));

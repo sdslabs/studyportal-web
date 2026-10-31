@@ -253,7 +253,7 @@ describe("Projects Feature", () => {
       });
 
       fireEvent.click(screen.getByText("See all"));
-      expect(mockPush).toHaveBeenCalledWith({ type: "projects" });
+      expect(mockSwitchTab).toHaveBeenCalledWith(2);
     });
   });
 
@@ -349,7 +349,7 @@ describe("Projects Feature", () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText(/This project is full \(max 200 files\) — remove some files or create a new project/i),
+          screen.getByText(/This project is full \(max 200 files\)\. Remove some files or create a new project/i),
         ).toBeInTheDocument();
       });
 
@@ -418,6 +418,13 @@ describe("Projects Feature", () => {
   });
 
   describe("ProjectDetailPage", () => {
+    it("does not render an Add files button in ProjectDetailPage", async () => {
+      vi.spyOn(remoteDataSource, "fetchProject").mockResolvedValue(dummyProject);
+      renderWithProviders(<ProjectDetailPage projectId="proj-1" />);
+      await screen.findByText("Mid terms eco");
+      expect(screen.queryByRole("button", { name: "Add files" })).not.toBeInTheDocument();
+    });
+
     it("renders project files in a grid with course badges", async () => {
       vi.spyOn(remoteDataSource, "fetchProject").mockResolvedValue({
         id: "proj-1",
@@ -582,6 +589,12 @@ describe("Projects Feature", () => {
       expect(() => urlFor(corruptedState as any)).not.toThrow();
       expect(urlFor(corruptedState as any)).toBe("/");
     });
+  });
+
+  it("does not show a back button on the Projects root", () => {
+    vi.spyOn(remoteDataSource, "fetchProjects").mockResolvedValue([]);
+    renderWithProviders(<ProjectsListPage />);
+    expect(screen.queryByRole("button", { name: "Go back" })).not.toBeInTheDocument();
   });
 
   describe("ProjectsListPage 422 Changeset Error Handling", () => {

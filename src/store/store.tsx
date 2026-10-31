@@ -254,17 +254,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   // --- ToggleLike -----------------------------------------------------------
+  const updateFileLikesInStore = useCallback((fileId: string, likesCount: number, likedByMe: boolean) => {
+    const updateList = (list: SPFile[]) => {
+      let changed = false;
+      const next = list.map((f) => {
+        if (f.id === fileId) {
+          changed = true;
+          return { ...f, likesCount, likedByMe };
+        }
+        return f;
+      });
+      return changed ? next : list;
+    };
+
+    setRecentFiles((prev) =>
+      prev.status === "loaded" ? { ...prev, data: updateList(prev.data) } : prev,
+    );
+    setBookmarks((prev) =>
+      prev.status === "loaded" ? { ...prev, data: updateList(prev.data) } : prev,
+    );
+    setDownloads((prev) =>
+      prev.status === "loaded" ? { ...prev, data: updateList(prev.data) } : prev,
+    );
+    setProjects((prev) => {
+      if (prev.status !== "loaded") return prev;
+      let projChanged = false;
+      const nextData = prev.data.map((p) => {
+        if (!p.files) return p;
+        const updatedFiles = updateList(p.files);
+        if (updatedFiles !== p.files) projChanged = true;
+        return updatedFiles === p.files ? p : { ...p, files: updatedFiles };
+      });
+      return projChanged ? { ...prev, data: nextData } : prev;
+    });
+  }, []);
+
   const toggleLike = useCallback(
     async (fileId: string): Promise<{ ok: boolean; action?: "liked" | "unliked"; likesCount?: number; likedByMe?: boolean; message?: string }> => {
       if (!isCurrent()) return { ok: false, message: "Session changed" };
       try {
         const res = await remoteDataSource.toggleLike(fileId);
+        if (res.likesCount != null && res.likedByMe != null) {
+          updateFileLikesInStore(fileId, res.likesCount, res.likedByMe);
+          window.dispatchEvent(
+            new CustomEvent("sp-file-like-changed", {
+              detail: { fileId, likesCount: res.likesCount, likedByMe: res.likedByMe },
+            }),
+          );
+        }
         return { ok: true, action: res.action, likesCount: res.likesCount, likedByMe: res.likedByMe };
       } catch (e) {
         return { ok: false, message: String(e) };
       }
     },
-    [isCurrent],
+    [isCurrent, updateFileLikesInStore],
   );
 
   // --- Projects -------------------------------------------------------------
@@ -337,7 +380,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ) {
             return {
               ok: false,
-              message: "This project is full (max 200 files) — remove some files or create a new project",
+              message: "This project is full (max 200 files). Remove some files or create a new project",
             };
           }
           return { ok: false, message: e.message };

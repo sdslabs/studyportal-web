@@ -1,0 +1,103 @@
+/* Appearance tokens are inherited by pages and dialogs portalled to body. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sp-off-white: #121212;
+  --sp-surface: #171717;
+  --sp-soft-surface: #202020;
+  --sp-segment-track: #161616;
+  --sp-royal-blue: #e3e3e3;
+  --sp-royal-navy: #e3e3e3;
+  --sp-royal-blue-hover: #ededed;
+  --sp-primary-bg: #5267c9;
+  --sp-primary-hover: #6479df;
+  --sp-body-text: #d8d8d8;
+  --sp-heading: #e3e3e3;
+  --sp-grey: #c2c2c2;
+  --sp-font-grey: #c2c2c2;
+  --sp-hint-grey: #b9b9b9;
+  --sp-stroke-grey: #393939;
+  --sp-grey-little-dark: #505050;
+  --sp-light-blue: #a9bcff;
+  --sp-red: #ff9696;
+  --sp-green: #79d897;
+  --sp-card-blue: #254d80;
+  --sp-card-red: #8a3044;
+  --sp-card-slate: #503574;
+  --sp-card-green: #246344;
+  --sp-shadow-sm: 0 1px 2px #0003;
+  --sp-shadow-md: 0 3px 12px #0003;
+  --sp-shadow-lg: 0 12px 40px #0006;
+}
+.sp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* The thumb moves between sun and moon; the whole track is a keyboard-operable switch. */
+.sp-appearance-control {
+  position: relative; display: inline-flex; align-items: center; justify-content: space-between;
+  width: 64px; height: 32px; padding: 0 7px; flex-shrink: 0;
+  border: 1px solid var(--sp-grey-little-dark); border-radius: 999px;
+  background: var(--sp-soft-surface); color: var(--sp-grey); cursor: pointer;
+}
+.sp-theme-thumb { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0003; transition: transform .18s ease; }
+.sp-appearance-control[aria-checked="true"] { background: #353535; border-color: #555; color: #ccc; }
+.sp-appearance-control[aria-checked="true"] .sp-theme-thumb { transform: translateX(32px); background: #dedede; }
+.sp-appearance-control svg { position: relative; z-index: 1; pointer-events: none; }
+.sp-appearance-control .sp-theme-sun { color: #454545; }
+.sp-appearance-control[aria-checked="true"] .sp-theme-moon { color: #454545; }
+@media (prefers-reduced-motion: reduce) { .sp-theme-thumb { transition: none; } }
+.sp-topbar > .sp-appearance-control { margin-left: auto; }
+.sp-auth-panel { position: relative; }
+.sp-auth-appearance { position: absolute; top: 20px; right: 24px; }
+@media (max-width: 719px) {
+  .sp-topbar { gap: 10px; }
+}
+/* The original logo artwork stays unchanged; only monochrome UI marks invert. */
+:root[data-theme="dark"] :is(.sp-brand, .sp-footer-brand) img,
+:root[data-theme="dark"] .sp-auth-logo,
+:root[data-theme="dark"] .sp-footer-meta img { filter: brightness(0) invert(1) brightness(.88); }
+:root[data-theme="dark"] :is(.sp-side-tile:not(.selected), .sp-bottom-nav-item, .sp-account-item, .sp-search-field .prefix, .sp-file-actions, .sp-file-menu, .sp-icon-btn, .sp-back-btn, .sp-profile-button) img { filter: brightness(0) invert(1) brightness(.88); }
+:root[data-theme="dark"] .sp-side-tile:not(.selected) img { opacity: .72; }
+:root[data-theme="dark"] .sp-btn-primary:hover:not(:disabled) { background: var(--sp-primary-hover); }
+:root[data-theme="dark"] .sp-auth-brand { background: #242424; }
+:root[data-theme="dark"] .sp-pdf-preview-header { background: var(--sp-surface); border-bottom-color: rgba(255, 255, 255, 0.08); }
+:root[data-theme="dark"] :is(input, textarea, select) { color-scheme: dark; }
+:root[data-theme="dark"] :is(.sp-bone, .sp-loader-avatar, .sp-loader-line-a, .sp-loader-line-b) { background: linear-gradient(90deg, #292929 25%, #373737 50%, #292929 75%); background-size: 200% 100%; }
+:root[data-theme="dark"] :is(.sp-segmented, .sp-explore-tabs) { background: var(--sp-segment-track); }
+:root[data-theme="dark"] :is(.sp-chip.selected, .sp-year-grid button[aria-pressed=true]) { background: var(--sp-primary-bg); border-color: var(--sp-primary-bg); color: white; }
+:root[data-theme="dark"] .sp-pdf-canvas-viewport { background: #141414; }
+:root[data-theme="dark"] .sp-pdf-page-wrapper { background: white; }
+:root[data-theme="dark"] .sp-pdf-page-skeleton { background: #262626; }
+:root[data-theme="dark"] .sp-pdf-download-btn { background: #464646; color: white; }
+:root[data-theme="dark"] .sp-linear-progress-bar { background: white; }
+:root[data-theme="dark"] .sp-profile-banner { background: #303030; }
+:root[data-theme="dark"] .sp-profile-bg-svg { opacity: .12; }
+:root[data-theme="dark"] :is(.sp-input-error, .sp-field-error) { color: #ffb4b0; background: #382426; }
+:root[data-theme="dark"] :is(.sp-btn-danger-outline) { color: #ffaaa4; }
+:root[data-theme="dark"] :is(.sp-meta-badge.shared-active, .sp-upload-status.success) { color: #85dfb6; }
+:root[data-theme="dark"] .sp-meta-badge.private { color: var(--sp-grey); }
+:root[data-theme="dark"] .sp-new-project-card svg { color: var(--sp-light-blue); }
+:root[data-theme="dark"] .sp-new-project-card svg[stroke] { stroke: currentColor; }
+:root[data-theme="dark"] :is(.sp-section-header, .sp-file-section-header, .sp-see-all) img { filter: brightness(0) invert(1) brightness(.88); }
+.sp-profile-appearance { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--sp-stroke-grey); color: var(--sp-body-text); font-weight: 500; }
+:root[data-theme="dark"] .sp-see-all-link img { filter: brightness(0) invert(1) brightness(.88); }
+:root[data-theme="dark"] .sp-profile-sdslabs-footer img { filter: brightness(0) invert(1) brightness(.88); opacity: .75; }
+
+/* Neutral surfaces also cover legacy dialog styles and portalled overlays. */
+:root[data-theme="dark"] .sp-dialog-box { background: var(--sp-surface) !important; color: var(--sp-body-text); border-color: var(--sp-stroke-grey); }
+:root[data-theme="dark"] .sp-form-group .sp-input { background: var(--sp-off-white); border-color: var(--sp-stroke-grey); color: var(--sp-body-text); }
+:root[data-theme="dark"] .sp-btn-secondary { background: var(--sp-soft-surface); color: var(--sp-body-text); }
+:root[data-theme="dark"] .sp-btn-secondary:hover:not(:disabled) { background: #333; }
+:root[data-theme="dark"] :is(.sp-modal-scrim, .sp-sheet-scrim, .sp-pdf-preview-backdrop) { background: rgb(0 0 0 / 65%); }
+:root[data-theme="dark"] .sp-course-card-pattern { opacity: .65; }
+.sp-appearance-control[aria-checked="true"] .sp-theme-sun { color: #fff; opacity: .8; }
+
+:root[data-theme="dark"] .sp-pdf-toolbar { background: #2b2b2b; border-color: #393939; }
+
+/* Active Activity filters and explore tabs need a distinct fill against the charcoal track. */
+:root[data-theme="dark"] :is(.sp-activity-controls .sp-segmented .seg.selected, .sp-explore-tab.selected) {
+  background: var(--sp-primary-bg);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+:root[data-theme="dark"] .sp-activity-controls .seg:not(.selected):hover {
+  background: var(--sp-soft-surface);
+}

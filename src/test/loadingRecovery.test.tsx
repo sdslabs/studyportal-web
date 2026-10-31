@@ -136,7 +136,7 @@ describe("form and search recovery", () => {
     vi.mocked(remoteDataSource.fetchBranches).mockResolvedValue(branches);
     vi.spyOn(remoteDataSource, "fetchCourses").mockRejectedValueOnce(new Error("Catalogue unavailable")).mockResolvedValue([cs]);
     render(<StrictMode><App /></StrictMode>);
-    await screen.findByText("Good to see you, Alice");
+    await screen.findByRole("button", {name: "StudyPortal home"});
     fireEvent.change(screen.getAllByRole("textbox", { name: "Search StudyPortal" })[0], { target: { value: "CS" } });
     await screen.findByText(/Catalogue unavailable/);
     fireEvent.click(screen.getByRole("button", { name: "Retry search" }));
@@ -154,7 +154,7 @@ describe("form and search recovery", () => {
       active--; return [cs];
     });
     render(<StrictMode><App /></StrictMode>);
-    await screen.findByText("Good to see you, Alice");
+    await screen.findByRole("button", {name: "StudyPortal home"});
     fireEvent.change(screen.getAllByRole("textbox", { name: "Search StudyPortal" })[0], { target: { value: "CS" } });
     await screen.findByRole("option", { name: /CS-101.*Algorithms/ });
     expect(courses).toHaveBeenCalledTimes(9);

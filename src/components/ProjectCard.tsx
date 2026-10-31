@@ -1,3 +1,4 @@
+import { cardBackground } from "../theme/cardPalette";
 import { useState, useMemo, useRef } from "react";
 import type { SPProject } from "../types";
 import { SPopupMenu } from "./FileTile";
@@ -48,7 +49,7 @@ export function ProjectCard({
   return (
     <div
       className="sp-course-card sp-project-card"
-      style={{ background: bannerColor }}
+      style={{ background: cardBackground(bannerColor) }}
       onClick={onClick}
       role="button"
       tabIndex={0}

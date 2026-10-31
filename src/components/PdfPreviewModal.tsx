@@ -352,6 +352,18 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       .catch(() => {});
   }, [file.id, file.likesCount, file.likedByMe]);
 
+  useEffect(() => {
+    const handleLikeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ fileId: string; likesCount: number; likedByMe: boolean }>).detail;
+      if (detail && detail.fileId === file.id) {
+        setModalLikesCount(detail.likesCount);
+        setModalLiked(detail.likedByMe);
+      }
+    };
+    window.addEventListener("sp-file-like-changed", handleLikeChange);
+    return () => window.removeEventListener("sp-file-like-changed", handleLikeChange);
+  }, [file.id]);
+
   const handleToggleLikeModal = useCallback(async () => {
     if (modalLikePending.current) return;
     modalLikePending.current = true;
@@ -364,6 +376,13 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
     setModalLiked(nextLiked);
     setModalLikesCount(nextCount);
 
+    // Optimistically update file tiles throughout the app
+    window.dispatchEvent(
+      new CustomEvent("sp-file-like-changed", {
+        detail: { fileId: file.id, likesCount: nextCount, likedByMe: nextLiked },
+      }),
+    );
+
     try {
       const res = await store.toggleLike(file.id);
       if (res.ok && res.likesCount != null && res.likedByMe != null) {
@@ -372,11 +391,21 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       } else {
         setModalLiked(prevLiked);
         setModalLikesCount(prevCount);
+        window.dispatchEvent(
+          new CustomEvent("sp-file-like-changed", {
+            detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+          }),
+        );
         showToast(res.message || "Failed to update like", "error");
       }
     } catch {
       setModalLiked(prevLiked);
       setModalLikesCount(prevCount);
+      window.dispatchEvent(
+        new CustomEvent("sp-file-like-changed", {
+          detail: { fileId: file.id, likesCount: prevCount, likedByMe: prevLiked },
+        }),
+      );
       showToast("Failed to update like", "error");
     } finally {
       modalLikePending.current = false;
@@ -1046,17 +1075,16 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           </div>
           <div className="sp-pdf-header-actions">
             <button type="button" className="sp-pdf-fullscreen-btn" onClick={() => void toggleFullscreen()}
-              aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} aria-pressed={expanded}>
+              aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} title={expanded ? "Exit fullscreen (F)" : "Fullscreen (F)"} aria-pressed={expanded}>
               {expanded ? (
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 14h6v6m10-10h-6V4m0 6 7-7M3 21l7-7" />
+                  <path d="M8 3v5H3m18 0h-5V3M3 16h5v5m8 0v-5h5" />
                 </svg>
               ) : (
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                  <path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5" />
                 </svg>
               )}
-              <span>{expanded ? "Exit fullscreen" : "Fullscreen"}</span>
             </button>
           <button
             className="sp-pdf-close-btn"

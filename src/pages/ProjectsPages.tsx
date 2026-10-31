@@ -606,12 +606,7 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
           }
         />
 
-        {/* Project Meta Description if present */}
-        {project.description && (
-          <div className="sp-project-meta-card">
-            <p className="sp-project-desc-text">{project.description}</p>
-          </div>
-        )}
+        {project.description && <p className="sp-project-description">{project.description}</p>}
 
         {/* Files Section matching FileTabs + Multi-select Types + Course Dropdown */}
         <ProjectFilesSection

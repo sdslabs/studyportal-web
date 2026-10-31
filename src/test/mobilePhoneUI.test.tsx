@@ -154,10 +154,10 @@ describe("BranchCard 4-Color Checkerboard & CourseCard Branch Uniform Colors", (
     const { container: c2 } = render(<BranchCard branch={testBranch} colorIndex={2} />);
     const { container: c3 } = render(<BranchCard branch={testBranch} colorIndex={3} />);
 
-    expect(c0.querySelector(".sp-course-card")).toHaveStyle({ background: SP_CARD_COLORS[0] }); // #3270E4 Light Blue
-    expect(c1.querySelector(".sp-course-card")).toHaveStyle({ background: SP_CARD_COLORS[1] }); // #CF4141 Red
-    expect(c2.querySelector(".sp-course-card")).toHaveStyle({ background: SP_CARD_COLORS[2] }); // #20284C Royal Navy
-    expect(c3.querySelector(".sp-course-card")).toHaveStyle({ background: SP_CARD_COLORS[3] }); // #0D891B Green
+    expect(c0.querySelector(".sp-course-card")).toHaveStyle({ background: `var(--sp-card-blue, ${SP_CARD_COLORS[0].toLowerCase()})` }); // #3270E4 Light Blue
+    expect(c1.querySelector(".sp-course-card")).toHaveStyle({ background: `var(--sp-card-red, ${SP_CARD_COLORS[1].toLowerCase()})` }); // #CF4141 Red
+    expect(c2.querySelector(".sp-course-card")).toHaveStyle({ background: `var(--sp-card-slate, ${SP_CARD_COLORS[2].toLowerCase()})` }); // #20284C Royal Navy
+    expect(c3.querySelector(".sp-course-card")).toHaveStyle({ background: `var(--sp-card-green, ${SP_CARD_COLORS[3].toLowerCase()})` }); // #0D891B Green
   });
 
   it("applies uniform branch color to CourseCard when branchColor is provided", async () => {
@@ -169,14 +169,14 @@ describe("BranchCard 4-Color Checkerboard & CourseCard Branch Uniform Colors", (
       <CourseCard course={testCourse} pinned={false} branchColor="#0D891B" />
     );
 
-    expect(container.querySelector(".sp-course-card")).toHaveStyle({ background: "#0d891b" });
+    expect(container.querySelector(".sp-course-card")).toHaveStyle({ background: "var(--sp-card-green, #0d891b)" });
     expect(screen.getByText("MAL-417")).toBeInTheDocument();
     expect(screen.getByText("Mathematical Image Processing")).toBeInTheDocument();
   });
 });
 
 describe("HomeSections Flutter Replication", () => {
-  it("renders 'See all' at the bottom right of Pinned and empty state as 'No Pinned Courses'", async () => {
+  it("keeps See all in the Pinned header without an empty dashboard message", async () => {
     const { PinnedSection } = await import("../components/HomeSections");
     const onSeeAll = vi.fn();
 
@@ -184,9 +184,9 @@ describe("HomeSections Flutter Replication", () => {
 
     // Header has Pinned
     expect(screen.getByText("Pinned")).toBeInTheDocument();
-    // Empty state is clean single line
-    expect(screen.getByText("No Pinned Courses")).toBeInTheDocument();
-    // See all button exists at the bottom
+    // Home never shows an empty pins message
+    expect(screen.queryByText("No Pinned Courses")).not.toBeInTheDocument();
+    // See all stays in the section header
     const seeAllBtn = screen.getByRole("button", { name: /see all/i });
     expect(seeAllBtn).toBeInTheDocument();
     fireEvent.click(seeAllBtn);
@@ -214,7 +214,7 @@ describe("HomeSections Flutter Replication", () => {
 });
 
 describe("Profile Page Mobile Banner & Flutter Components", () => {
-  it("renders the peach background banner with navy circle avatar, uppercase name, and SDSLabs footer", async () => {
+  it("renders the peach background banner with navy circle avatar, title-case name, and SDSLabs footer", async () => {
     const { ProfilePage } = await import("../pages/ProfilePages");
     const { container } = render(<ProfilePage />);
 
@@ -227,8 +227,8 @@ describe("Profile Page Mobile Banner & Flutter Components", () => {
     expect(avatar).toBeInTheDocument();
     expect(avatar?.textContent).toBe("A");
 
-    // Uppercase user name and email
-    expect(screen.getAllByText("ANEE JAIN 24323005")[0]).toBeInTheDocument();
+    // Display names use title case; email is unchanged
+    expect(screen.getAllByText("Anee Jain 24323005")[0]).toBeInTheDocument();
     expect(screen.getAllByText("anee_j@ma.iitr.ac.in")[0]).toBeInTheDocument();
 
     // 4 action buttons
@@ -238,8 +238,8 @@ describe("Profile Page Mobile Banner & Flutter Components", () => {
     expect(screen.getByText("Logout")).toBeInTheDocument();
 
     // SDSLabs footer branding
-    const sdsLogo = container.querySelector(".sp-profile-sdslabs-footer img");
-    expect(sdsLogo).toHaveAttribute("src", "/svgs/sdslabs.svg");
+    const credit = container.querySelector(".sp-profile-sdslabs-footer");
+    expect(credit).toHaveTextContent("Made with ❤️ by SDSLabs");
   });
 });
 

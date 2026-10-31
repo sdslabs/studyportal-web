@@ -549,7 +549,7 @@ export function AuthPageSkeleton() {
     <div className="sp-auth-page" role="status" aria-label="Signing in">
       <div className="sp-auth-brand">
         <div className="row">
-          <img src="/svgs/logo.png" alt="" />
+          <img src="/brand/studyportal-white.svg" alt="" />
           <div className="sp-auth-brand-text">
             <span>StudyPortal</span>
           </div>
@@ -558,7 +558,7 @@ export function AuthPageSkeleton() {
       </div>
       <div className="sp-auth-panel">
         <div className="sp-auth-column">
-          <img className="sp-auth-logo" src="/svgs/logo.png" alt="StudyPortal" />
+          <img className="sp-auth-logo" src="/brand/studyportal.svg" alt="StudyPortal" />
           <div className="sp-bone" style={{ width: 220, height: 26, borderRadius: 6, margin: "20px auto 8px" }} />
           <div className="sp-bone" style={{ width: 140, height: 14, borderRadius: 4, margin: "0 auto 24px" }} />
           <div className="sp-bone" style={{ width: 240, height: 46, borderRadius: 24, margin: "0 auto 16px" }} />

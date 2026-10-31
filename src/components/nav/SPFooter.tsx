@@ -5,12 +5,12 @@ export function SPFooter() {
     <footer className="sp-footer">
       <div className="sp-footer-inner">
         <div className="sp-footer-brand">
-          <img src="/svgs/logo.png" alt="" />
+          <img src="/brand/studyportal.svg" alt="" />
           <span>StudyPortal</span>
         </div>
+        <span className="sp-footer-credit">Made with ❤️ by SDSLabs</span>
         <div className="sp-footer-meta">
           <span>© {new Date().getFullYear()} StudyPortal</span>
-          <img src="/svgs/sdslabs.svg" alt="SDSLabs" />
         </div>
       </div>
     </footer>
