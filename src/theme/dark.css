@@ -2,8 +2,10 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --sp-off-white: #121212;
-  --sp-surface: #171717;
-  --sp-soft-surface: #202020;
+  /* Equal RGB channels keep all neutral layers free of warm or blue tints. */
+  --sp-surface: #191919;
+  --sp-soft-surface: #222222;
+  --sp-surface-hover: #2a2a2a;
   --sp-segment-track: #161616;
   --sp-royal-blue: #e3e3e3;
   --sp-royal-navy: #e3e3e3;
@@ -20,13 +22,14 @@
   --sp-light-blue: #a9bcff;
   --sp-red: #ff9696;
   --sp-green: #79d897;
-  --sp-card-blue: #254d80;
-  --sp-card-red: #8a3044;
-  --sp-card-slate: #503574;
-  --sp-card-green: #246344;
+  --sp-card-blue: #294b9b;
+  --sp-card-red: #a3134a;
+  --sp-card-slate: #681482;
+  --sp-card-green: #007453;
   --sp-shadow-sm: 0 1px 2px #0003;
   --sp-shadow-md: 0 3px 12px #0003;
   --sp-shadow-lg: 0 12px 40px #0006;
+  --sp-shadow-panel: 0 2px 4px rgb(0 0 0 / 10%), 0 8px 24px rgb(0 0 0 / 14%);
 }
 .sp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 /* The thumb moves between sun and moon; the whole track is a keyboard-operable switch. */
@@ -81,10 +84,10 @@
 :root[data-theme="dark"] .sp-profile-sdslabs-footer img { filter: brightness(0) invert(1) brightness(.88); opacity: .75; }
 
 /* Neutral surfaces also cover legacy dialog styles and portalled overlays. */
-:root[data-theme="dark"] .sp-dialog-box { background: var(--sp-surface) !important; color: var(--sp-body-text); border-color: var(--sp-stroke-grey); }
+:root[data-theme="dark"] .sp-dialog-box { background: var(--sp-surface) !important; color: var(--sp-body-text); border-color: transparent; }
 :root[data-theme="dark"] .sp-form-group .sp-input { background: var(--sp-off-white); border-color: var(--sp-stroke-grey); color: var(--sp-body-text); }
 :root[data-theme="dark"] .sp-btn-secondary { background: var(--sp-soft-surface); color: var(--sp-body-text); }
-:root[data-theme="dark"] .sp-btn-secondary:hover:not(:disabled) { background: #333; }
+:root[data-theme="dark"] .sp-btn-secondary:hover:not(:disabled) { background: var(--sp-surface-hover); }
 :root[data-theme="dark"] :is(.sp-modal-scrim, .sp-sheet-scrim, .sp-pdf-preview-backdrop) { background: rgb(0 0 0 / 65%); }
 :root[data-theme="dark"] .sp-course-card-pattern { opacity: .65; }
 .sp-appearance-control[aria-checked="true"] .sp-theme-sun { color: #fff; opacity: .8; }
@@ -99,5 +102,58 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 :root[data-theme="dark"] .sp-activity-controls .seg:not(.selected):hover {
+  background: var(--sp-soft-surface);
+}
+
+/* Content surfaces separate through tone and spacing rather than outlines. */
+:root[data-theme="dark"] :is(
+  .sp-box, .sp-scroll-section, .sp-file-scroll-section,
+  .sp-semester-block, .sp-search-results-box, .sp-activity-card,
+  .sp-action-buttons, .sp-not-found, .sp-section-empty, .sp-activity-empty,
+  .sp-web-skeleton-card, .sp-projects-empty-state, .sp-project-hero-card,
+  .sp-shared-banner, .sp-new-project-card, .sp-dropzone
+) {
+  border-color: transparent;
+  box-shadow: var(--sp-shadow-panel);
+}
+:root[data-theme="dark"] .sp-skeleton-course-card {
+  border-color: transparent !important;
+}
+:root[data-theme="dark"] :is(.sp-pdf-preview-dialog, .sp-pdf-state-card) {
+  border-color: transparent;
+}
+
+/* Apply the same treatment to floating surfaces and controls on every page. */
+:root[data-theme="dark"] :is(
+  .sp-popup-menu, .sp-file-menu, .sp-themed-select-menu, .sp-year-calendar,
+  .sp-account-menu, .sp-gsearch-panel
+) {
+  border-color: transparent;
+  box-shadow: var(--sp-shadow-lg);
+}
+:root[data-theme="dark"] :is(
+  .sp-chip, .sp-year-filter-chip, .sp-report-chip,
+  .sp-btn-secondary, .sp-outlined-btn, .sp-save-new-btn, .sp-auth-sdslabs-pill
+) {
+  border-color: transparent;
+  background: var(--sp-soft-surface);
+}
+:root[data-theme="dark"] :is(.sp-year-filter-chip, .sp-report-chip):not(.selected):hover {
+  background: var(--sp-surface-hover);
+}
+:root[data-theme="dark"] :is(.sp-chip, .sp-year-filter-chip, .sp-report-chip).selected {
+  background: var(--sp-primary-bg);
+  color: #fff;
+}
+:root[data-theme="dark"] .sp-dropzone:hover {
+  background: var(--sp-surface-hover);
+}
+
+/* Legacy page styles also use the shared charcoal surfaces. */
+:root[data-theme="dark"] .sp-dept-select {
+  background: var(--sp-surface);
+  color: var(--sp-body-text);
+}
+:root[data-theme="dark"] :is(.sp-empty-folder-art, .sp-shared-banner-icon) {
   background: var(--sp-soft-surface);
 }

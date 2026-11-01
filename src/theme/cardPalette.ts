@@ -1,4 +1,4 @@
-// Keep catalog/navigation colors stable; CSS supplies a muted dark-mode variant.
+// Keep catalog/navigation colors stable; CSS supplies rich dark-mode variants.
 export function cardBackground(color: string): string {
   const token: Record<string, string> = {
     '#3270e4': 'blue', '#cf4141': 'red', '#20284c': 'slate', '#0d891b': 'green',
