@@ -59,6 +59,11 @@ interface DestinationNavValue {
 
 const DestinationNavContext = createContext<DestinationNavValue | null>(null);
 
+/** Presentational course previews can render outside a navigation destination. */
+export function useOptionalDestinationNav(): DestinationNavValue | null {
+  return useContext(DestinationNavContext);
+}
+
 /** Navigator.of(context) equivalent for the page being rendered. */
 export function useDestinationNav(): DestinationNavValue {
   const v = useContext(DestinationNavContext);

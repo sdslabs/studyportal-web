@@ -10,6 +10,11 @@ import type { Course, SPFile } from "../types";
 const mockPush = vi.fn();
 
 vi.mock("../navigation/StudyPortalMain", () => ({
+  useOptionalDestinationNav: () => ({
+    push: mockPush,
+    pop: vi.fn(),
+    switchTab: vi.fn(),
+  }),
   useDestinationNav: () => ({
     push: mockPush,
     pop: vi.fn(),

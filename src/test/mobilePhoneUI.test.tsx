@@ -5,6 +5,11 @@ import { SPBottomNavBar, SPSideNav } from "../components/nav/navbars";
 const mockPush = vi.fn();
 
 vi.mock("../navigation/StudyPortalMain", () => ({
+  useOptionalDestinationNav: () => ({
+    push: mockPush,
+    pop: vi.fn(),
+    switchTab: vi.fn(),
+  }),
   useDestinationNav: () => ({
     push: mockPush,
     pop: vi.fn(),
