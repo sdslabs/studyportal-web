@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Branch, Course } from "../types";
 import { useStore } from "../store/store";
 import { useSPSnackbar } from "../services/snackbar";
-import { useDestinationNav } from "../navigation/StudyPortalMain";
+import { useDestinationNav, useOptionalDestinationNav } from "../navigation/StudyPortalMain";
 
 /**
  * Flutter app's 4-color checkerboard palette:
@@ -87,6 +87,7 @@ export function CourseCard({
   showSilentBadge = true,
   badgePlacement = "inline",
   tag,
+  preview = false,
 }: {
   course: Course;
   /** Whether this course currently has a pin. */
@@ -99,10 +100,12 @@ export function CourseCard({
   badgePlacement?: BadgePlacement;
   /** Optional custom tag (e.g. "Sem 1") */
   tag?: string;
+  /** Show the real card as a passive landing-page example. */
+  preview?: boolean;
 }) {
   const store = useStore();
   const snackbar = useSPSnackbar();
-  const nav = useDestinationNav();
+  const nav = useOptionalDestinationNav();
   const [pin, setPin] = useState(pinned);
   const [busy, setBusy] = useState(false);
 
@@ -151,7 +154,7 @@ export function CourseCard({
     <div
       className="sp-course-card"
       style={{ background: cardBackground(cardColor) }}
-      onClick={() => nav.push({ type: "filesList", courseCode: course.courseCode })}
+      onClick={preview ? undefined : () => nav?.push({ type: "filesList", courseCode: course.courseCode })}
     >
       <CardPattern />
 
@@ -174,6 +177,7 @@ export function CourseCard({
 
       <button
         className="sp-card-pin"
+        disabled={preview}
         style={{ opacity: busy ? 0.5 : 1 }}
         onClick={(e) => {
           e.stopPropagation();

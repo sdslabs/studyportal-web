@@ -1,3 +1,5 @@
+import { AuthLandingLayout } from "./AuthLandingLayout";
+
 /**
  * Page-Accurate Skeleton Loaders
  * Each skeleton matches the exact layout, geometry, and component structure of
@@ -546,29 +548,11 @@ export function HomePageSkeleton() {
 
 export function AuthPageSkeleton() {
   return (
-    <div className="sp-auth-page" role="status" aria-label="Signing in">
-      <div className="sp-auth-brand">
-        <div className="row">
-          <img src="/brand/studyportal-white.svg" alt="" />
-          <div className="sp-auth-brand-text">
-            <span>StudyPortal</span>
-          </div>
-        </div>
-        <h1>All your course material, in one place.</h1>
+    <AuthLandingLayout loading>
+      <div className="sp-landing-signin-action" role="status" aria-label="Signing in">
+        <div className="sp-bone sp-landing-signin-skeleton" />
       </div>
-      <div className="sp-auth-panel">
-        <div className="sp-auth-column">
-          <img className="sp-auth-logo" src="/brand/studyportal.svg" alt="StudyPortal" />
-          <div className="sp-bone" style={{ width: 220, height: 26, borderRadius: 6, margin: "20px auto 8px" }} />
-          <div className="sp-bone" style={{ width: 140, height: 14, borderRadius: 4, margin: "0 auto 24px" }} />
-          <div className="sp-bone" style={{ width: 240, height: 46, borderRadius: 24, margin: "0 auto 16px" }} />
-          <div className="sp-bone" style={{ width: 180, height: 12, borderRadius: 4, margin: "0 auto" }} />
-        </div>
-        <div className="sp-auth-footer">
-          <div className="sp-bone" style={{ width: 160, height: 28, borderRadius: 20 }} />
-        </div>
-      </div>
-    </div>
+    </AuthLandingLayout>
   );
 }
 
