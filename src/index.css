@@ -1967,15 +1967,30 @@ body.sp-dark .sp-form-group .sp-input {
   padding: 0;
   color: var(--sp-royal-blue);
   transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sp-course-pin-btn:focus {
+  outline: none;
+}
+.sp-course-pin-btn:focus-visible {
+  outline: 2px solid var(--sp-light-blue);
+  outline-offset: 1px;
 }
 .sp-course-pin-btn svg {
   width: 20px;
   height: 20px;
   color: var(--sp-royal-blue);
 }
-.sp-course-pin-btn:hover:not(:disabled) {
+@media (hover: hover) {
+  .sp-course-pin-btn:hover:not(:disabled) {
+    background: var(--sp-off-white);
+    transform: scale(1.1);
+  }
+}
+.sp-course-pin-btn:active:not(:disabled) {
+  transform: scale(0.95);
   background: var(--sp-off-white);
-  transform: scale(1.1);
 }
 .sp-course-pin-btn:disabled {
   opacity: 0.5;
@@ -2348,11 +2363,13 @@ body.sp-dark .sp-file-year-badge {
   transform: none !important;
   transition: color 0.15s ease;
 }
-.sp-file-like-btn:hover {
-  background: transparent !important;
-  color: var(--sp-royal-navy, #20284c) !important;
-  transform: none !important;
-  box-shadow: none !important;
+@media (hover: hover) {
+  .sp-file-like-btn:hover {
+    background: transparent !important;
+    color: var(--sp-royal-navy, #20284c) !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
 }
 .sp-file-like-btn:active {
   transform: none !important;
@@ -2364,9 +2381,11 @@ body.sp-dark .sp-file-year-badge {
   color: var(--sp-hint-grey, #646675);
   box-shadow: none !important;
 }
-.sp-file-like-btn.liked:hover {
-  background: transparent !important;
-  color: var(--sp-royal-navy, #20284c) !important;
+@media (hover: hover) {
+  .sp-file-like-btn.liked:hover {
+    background: transparent !important;
+    color: var(--sp-royal-navy, #20284c) !important;
+  }
 }
 .sp-like-icon {
   display: block;
@@ -2374,9 +2393,11 @@ body.sp-dark .sp-file-year-badge {
   transform: none !important;
   transition: stroke 0.15s ease, color 0.15s ease;
 }
-.sp-file-like-btn:hover .sp-like-icon {
-  transform: none !important;
-  stroke: var(--sp-royal-navy, #20284c);
+@media (hover: hover) {
+  .sp-file-like-btn:hover .sp-like-icon {
+    transform: none !important;
+    stroke: var(--sp-royal-navy, #20284c);
+  }
 }
 .sp-like-count {
   font-size: 12px;
@@ -2508,9 +2529,45 @@ body.sp-dark .sp-file-year-badge {
   justify-content: center;
   flex-shrink: 0;
   color: var(--sp-grey);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.sp-dots-btn:hover {
-  background: rgba(32, 40, 76, 0.06);
+.sp-dots-btn:focus {
+  outline: none;
+}
+.sp-dots-btn:focus-visible {
+  outline: 2px solid var(--sp-light-blue);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .sp-dots-btn:hover {
+    background: rgba(32, 40, 76, 0.06);
+    color: var(--sp-body-text);
+  }
+}
+.sp-dots-btn:active,
+.sp-dots-btn.active {
+  background: rgba(32, 40, 76, 0.08);
+  color: var(--sp-body-text);
+}
+
+body.sp-dark .sp-dots-btn {
+  color: var(--sp-hint-grey, #94a3b8);
+}
+@media (hover: hover) {
+  body.sp-dark .sp-dots-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+}
+body.sp-dark .sp-dots-btn:active,
+body.sp-dark .sp-dots-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 /* Section body for file lists */
@@ -5042,18 +5099,67 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   align-items: center;
   justify-content: center;
   font-family: "Poppins", sans-serif;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.sp-pdf-tool-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+.sp-pdf-tool-btn:focus {
+  outline: none;
+}
+.sp-pdf-tool-btn:focus-visible {
+  outline: 2px solid var(--sp-light-blue);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .sp-pdf-tool-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
 }
 .sp-pdf-tool-btn:active:not(:disabled) {
   transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.16);
 }
 .sp-pdf-tool-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+.sp-pdf-tool-btn.active {
+  background: var(--sp-light-blue, #3270e4);
+  border-color: var(--sp-light-blue, #3270e4);
+  color: #ffffff;
+}
+@media (hover: hover) {
+  .sp-pdf-tool-btn.active:hover:not(:disabled) {
+    background: #2560cc;
+    border-color: #2560cc;
+    color: #ffffff;
+  }
+}
+.sp-pdf-tool-btn.active:active:not(:disabled) {
+  background: #2050b0;
+  border-color: #2050b0;
+  color: #ffffff;
+}
+
+/* Horizontal scroll lock: remove post-click background and border color */
+.sp-pdf-tool-btn.sp-pdf-lock-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: #d1d5e5;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .sp-pdf-tool-btn.sp-pdf-lock-btn.active:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: transparent;
+    color: #ffffff;
+  }
+}
+.sp-pdf-tool-btn.sp-pdf-lock-btn.active:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .sp-pdf-tool-divider {
@@ -5219,8 +5325,12 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   -webkit-overflow-scrolling: touch;
   scroll-axis-lock: none;
   overscroll-behavior: contain;
-  touch-action: pan-x pan-y;
   transition: background-color 0.25s ease;
+}
+
+.sp-pdf-canvas-viewport.sp-pdf-lock-hscroll {
+  overflow-x: hidden !important;
+  overscroll-behavior-x: none;
 }
 
 .sp-pdf-pinch-indicator {
@@ -5262,12 +5372,15 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   background: var(--sp-surface);
   border-radius: 4px;
   box-shadow: 0 4px 20px rgba(32, 40, 76, 0.16), 0 1px 4px rgba(32, 40, 76, 0.08);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  transition: box-shadow 0.15s ease;
-  box-sizing: border-box;
+  display: block;
+  box-sizing: content-box;
   flex-shrink: 0;
+  transition: box-shadow 0.15s ease;
+  isolation: isolate;
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor, 1) * var(--user-unit, 1));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
 }
 .sp-pdf-page-wrapper:last-child {
   margin-bottom: 0;
@@ -5311,7 +5424,8 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   pointer-events: none;
   opacity: 0.6;
   transition: opacity 0.2s ease;
-  z-index: 2;
+  z-index: 3;
+  user-select: none;
 }
 .sp-pdf-page-wrapper:hover .sp-pdf-page-badge {
   opacity: 1;
@@ -5319,13 +5433,117 @@ body.sp-dark .sp-activity-submitted-by .submitter {
 
 .sp-pdf-canvas {
   display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
   border-radius: 4px;
+  pointer-events: none;
 }
 .sp-pdf-canvas.hidden {
   display: none;
 }
 .sp-pdf-canvas.visible {
   display: block;
+}
+
+/* PDF.js Selectable Text Layer */
+.sp-pdf-page-wrapper .textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  -webkit-text-size-adjust: none;
+  -moz-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 2;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: auto !important;
+  pointer-events: auto;
+  box-sizing: content-box;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --sp-pdf-selection-bg: rgba(50, 112, 228, 0.28);
+}
+
+.sp-pdf-page-wrapper .textLayer * {
+  box-sizing: content-box;
+}
+
+.sp-pdf-page-wrapper .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: auto !important;
+  pointer-events: auto;
+}
+
+.sp-pdf-page-wrapper .textLayer > :not(.markedContent),
+.sp-pdf-page-wrapper .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.sp-pdf-page-wrapper .textLayer .markedContent {
+  display: contents;
+}
+
+.sp-pdf-page-wrapper .textLayer span[role="img"] {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.sp-pdf-page-wrapper .textLayer ::-moz-selection {
+  background: var(--sp-pdf-selection-bg, rgba(50, 112, 228, 0.28));
+}
+
+.sp-pdf-page-wrapper .textLayer ::selection {
+  background: var(--sp-pdf-selection-bg, rgba(50, 112, 228, 0.28));
+}
+
+.sp-pdf-page-wrapper .textLayer br::-moz-selection {
+  background: transparent;
+}
+
+.sp-pdf-page-wrapper .textLayer br::selection {
+  background: transparent;
+}
+
+.sp-pdf-page-wrapper .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.sp-pdf-page-wrapper .textLayer.selecting .endOfContent {
+  top: 0;
+  pointer-events: auto;
 }
 
 .sp-pdf-state-card {
@@ -5571,8 +5789,11 @@ body.sp-dark .sp-activity-submitted-by .submitter {
     overflow-y: auto;
     overscroll-behavior: contain;
     scroll-axis-lock: none;
-    touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
+  }
+  .sp-pdf-canvas-viewport.sp-pdf-lock-hscroll {
+    overflow-x: hidden !important;
+    overscroll-behavior-x: none;
   }
   .sp-pdf-canvas-viewport::-webkit-scrollbar {
     display: none;
@@ -5934,8 +6155,21 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.sp-project-dots-btn:hover,
-.sp-project-dots-btn:active {
+.sp-project-dots-btn:focus {
+  outline: none;
+}
+.sp-project-dots-btn:focus-visible {
+  outline: 2px solid var(--sp-light-blue);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .sp-project-dots-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+}
+.sp-project-dots-btn:active,
+.sp-project-dots-btn.active {
   background: rgba(255, 255, 255, 0.22);
   color: #ffffff;
 }
@@ -6642,9 +6876,17 @@ body.sp-dark .sp-btn-secondary:hover:not(:disabled) {
   width: 32px; height: 32px; padding: 0; flex-shrink: 0;
   color: #eee; cursor: pointer; background: transparent; border: 0; border-radius: 4px;
   opacity: 1; transition: background-color .15s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.sp-pdf-fullscreen-btn:hover,
-.sp-pdf-close-btn:hover { background: rgba(255,255,255,.14); color: white; }
+.sp-pdf-fullscreen-btn:focus,
+.sp-pdf-close-btn:focus { outline: none; }
+@media (hover: hover) {
+  .sp-pdf-fullscreen-btn:hover,
+  .sp-pdf-close-btn:hover { background: rgba(255,255,255,.14); color: white; }
+}
+.sp-pdf-fullscreen-btn:active,
+.sp-pdf-close-btn:active { background: rgba(255,255,255,.2); color: white; }
 .sp-pdf-header-actions svg { width: 18px; height: 18px; }
 
 .sp-year-picker { position: relative; }
@@ -6678,8 +6920,27 @@ body.sp-dark .sp-btn-secondary:hover:not(:disabled) {
 
 .sp-project-description { margin: 0 0 20px; font-size: 13.5px; font-weight: 400; line-height: 1.55; color: var(--sp-hint-grey); overflow-wrap: anywhere; }
 
-.sp-file-bookmark-btn { width: 26px; height: 28px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 4px; color: var(--sp-hint-grey); }
-.sp-file-bookmark-btn:hover, .sp-file-bookmark-btn.bookmarked { color: var(--sp-royal-blue); }
+.sp-file-bookmark-btn {
+  width: 26px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 4px;
+  color: var(--sp-hint-grey);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease;
+}
+.sp-file-bookmark-btn:focus { outline: none; }
+@media (hover: hover) {
+  .sp-file-bookmark-btn:hover { color: var(--sp-royal-blue); }
+}
+.sp-file-bookmark-btn.bookmarked { color: var(--sp-royal-blue); }
 .sp-file-bookmark-btn:disabled { opacity: .5; cursor: default; }
 
 .sp-file-like-btn.liked, .sp-file-bookmark-btn.bookmarked { color: var(--sp-hint-grey); }

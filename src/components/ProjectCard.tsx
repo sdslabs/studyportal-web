@@ -109,14 +109,16 @@ export function ProjectCard({
             >
               <button
                 type="button"
-                className="sp-project-dots-btn"
+                className={`sp-project-dots-btn${menuOpen ? " active" : ""}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMenuOpen((v) => !v);
                 }}
+                onPointerUp={(e) => e.currentTarget.blur()}
                 onPointerDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
                 aria-label="Project actions"
+                aria-expanded={menuOpen}
                 title="Options"
               >
                 <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor">

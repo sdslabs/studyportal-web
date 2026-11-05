@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import "pdfjs-dist/web/pdf_viewer.css";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import type { SPFile } from "../types";
@@ -81,11 +82,14 @@ function PdfPageView({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textLayerRef = useRef<HTMLDivElement | null>(null);
   const renderTaskRef = useRef<any>(null);
+  const textLayerTaskRef = useRef<any>(null);
 
   const [inView, setInView] = useState(pageNumber <= 2);
   const [isRendered, setIsRendered] = useState(false);
   const [pageNaturalDims, setPageNaturalDims] = useState<{ width: number; height: number } | null>(null);
+  const [renderedDims, setRenderedDims] = useState<{ width: number; height: number } | null>(null);
 
   // IntersectionObserver to render pages as they approach the viewport
   useEffect(() => {
@@ -145,6 +149,24 @@ function PdfPageView({
       } catch {}
       renderTaskRef.current = null;
     }
+    if (textLayerTaskRef.current) {
+      try {
+        textLayerTaskRef.current.cancel();
+      } catch {}
+      textLayerTaskRef.current = null;
+    }
+
+    const textContainer = textLayerRef.current;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") {
+        textContainer?.classList.add("selecting");
+      }
+    };
+    const handlePointerUp = () => {
+      textContainer?.classList.remove("selecting");
+    };
+    textContainer?.addEventListener("pointerdown", handlePointerDown as any);
+    document.addEventListener("pointerup", handlePointerUp);
 
     async function renderPage() {
       try {
@@ -172,7 +194,6 @@ function PdfPageView({
 
         const canvas = canvasRef.current;
         const context = canvas.getContext("2d");
-        if (!context) return;
 
         const renderedW = Math.floor(viewport.width);
         const renderedH = Math.floor(viewport.height);
@@ -182,20 +203,79 @@ function PdfPageView({
         canvas.style.width = `${renderedW}px`;
         canvas.style.height = `${renderedH}px`;
 
-        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (containerRef.current) {
+          containerRef.current.style.setProperty("--scale-factor", `${viewport.scale}`);
+          containerRef.current.style.setProperty("--total-scale-factor", `${viewport.scale}`);
+          containerRef.current.style.setProperty("--user-unit", `${viewport.userUnit || 1}`);
+          containerRef.current.style.setProperty("--scale-round-x", "1px");
+          containerRef.current.style.setProperty("--scale-round-y", "1px");
+        }
 
-        const task = page.render({
-          canvas,
-          canvasContext: context,
-          viewport,
-        });
-        renderTaskRef.current = task;
-        await task.promise;
+        if (context) {
+          context.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const task = page.render({
+            canvas,
+            canvasContext: context,
+            viewport,
+          });
+          renderTaskRef.current = task;
+          await task.promise;
+        }
         if (active) {
           setIsRendered(true);
+          setRenderedDims({ width: renderedW, height: renderedH });
+        }
+
+        // Render selectable text layer if text is detected (without OCR)
+        if (textContainer) {
+          textContainer.innerHTML = "";
+          try {
+            const textContent = await page.getTextContent({
+              includeMarkedContent: true,
+              disableNormalization: true,
+            });
+            const hasDetectableText = Boolean(
+              textContent?.items &&
+              textContent.items.some(
+                (item: any) => typeof item.str === "string" && item.str.trim().length > 0
+              )
+            );
+
+            if (active && textContainer && hasDetectableText) {
+              textContainer.style.setProperty("--total-scale-factor", `${viewport.scale}`);
+              textContainer.style.setProperty("--scale-factor", `${viewport.scale}`);
+              textContainer.style.setProperty("--user-unit", `${viewport.userUnit || 1}`);
+              textContainer.style.setProperty("--scale-round-x", "1px");
+              textContainer.style.setProperty("--scale-round-y", "1px");
+              textContainer.style.pointerEvents = "auto";
+
+              if (typeof pdfjsLib.TextLayer === "function") {
+                const textLayer = new pdfjsLib.TextLayer({
+                  textContentSource: textContent,
+                  container: textContainer,
+                  viewport,
+                });
+                textLayerTaskRef.current = textLayer;
+                await textLayer.render();
+
+                if (active && textContainer) {
+                  const endOfContent = document.createElement("div");
+                  endOfContent.className = "endOfContent";
+                  textContainer.append(endOfContent);
+                }
+              }
+            } else if (textContainer) {
+              textContainer.style.pointerEvents = "none";
+            }
+          } catch (textErr: any) {
+            if (textErr?.name !== "RenderingCancelledException" && textErr?.name !== "AbortException") {
+              console.debug(`Page ${pageNumber} text layer skipped:`, textErr);
+            }
+          }
         }
       } catch (err: any) {
-        if (err?.name !== "RenderingCancelledException") {
+        if (err?.name !== "RenderingCancelledException" && err?.name !== "AbortException") {
           console.error(`Page ${pageNumber} render error:`, err);
         }
       }
@@ -205,11 +285,19 @@ function PdfPageView({
 
     return () => {
       active = false;
+      textContainer?.removeEventListener("pointerdown", handlePointerDown as any);
+      document.removeEventListener("pointerup", handlePointerUp);
       if (renderTaskRef.current) {
         try {
           renderTaskRef.current.cancel();
         } catch {}
         renderTaskRef.current = null;
+      }
+      if (textLayerTaskRef.current) {
+        try {
+          textLayerTaskRef.current.cancel();
+        } catch {}
+        textLayerTaskRef.current = null;
       }
     };
   }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth, fillWidth]);
@@ -220,8 +308,8 @@ function PdfPageView({
       id={`pdf-page-${pageNumber}`}
       className={`sp-pdf-page-wrapper ${isRendered ? "rendered" : "loading"}`}
       style={{
-        width: widthPx,
-        minHeight: heightPx,
+        width: renderedDims ? renderedDims.width : widthPx,
+        height: renderedDims ? renderedDims.height : heightPx,
       }}
       data-page-number={pageNumber}
     >
@@ -235,6 +323,10 @@ function PdfPageView({
       <canvas
         ref={canvasRef}
         className={`sp-pdf-canvas ${isRendered ? "visible" : "hidden"}`}
+      />
+      <div
+        ref={textLayerRef}
+        className="textLayer"
       />
     </div>
   );
@@ -422,6 +514,25 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
     scaleRef.current = scale;
   }, [scale]);
 
+  const [lockHorizontalScroll, setLockHorizontalScroll] = useState(false);
+  const lockHorizontalScrollRef = useRef(false);
+  const lockedScrollLeftRef = useRef<number>(0);
+
+  useEffect(() => {
+    lockHorizontalScrollRef.current = lockHorizontalScroll;
+  }, [lockHorizontalScroll]);
+
+  const toggleLockHorizontalScroll = useCallback(() => {
+    setLockHorizontalScroll((prev) => {
+      const next = !prev;
+      lockHorizontalScrollRef.current = next;
+      if (next && viewportRef.current) {
+        lockedScrollLeftRef.current = viewportRef.current.scrollLeft;
+      }
+      return next;
+    });
+  }, []);
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const cachedBytesRef = useRef<Uint8Array | null>(null);
   const isReadyRef = useRef(false);
@@ -431,7 +542,11 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
 
   useIsomorphicLayoutEffect(() => {
     if (pendingScrollRef.current && viewportRef.current) {
-      viewportRef.current.scrollLeft = pendingScrollRef.current.scrollLeft;
+      if (lockHorizontalScrollRef.current) {
+        viewportRef.current.scrollLeft = lockedScrollLeftRef.current;
+      } else {
+        viewportRef.current.scrollLeft = pendingScrollRef.current.scrollLeft;
+      }
       viewportRef.current.scrollTop = pendingScrollRef.current.scrollTop;
       pendingScrollRef.current = null;
     }
@@ -613,8 +728,12 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
 
   // Viewport scroll listener: tracks current visible page in toolbar
   const handleViewportScroll = useCallback(() => {
-    if (!viewportRef.current || numPages <= 1) return;
+    if (!viewportRef.current) return;
     const viewport = viewportRef.current;
+    if (lockHorizontalScrollRef.current && viewport.scrollLeft !== lockedScrollLeftRef.current) {
+      viewport.scrollLeft = lockedScrollLeftRef.current;
+    }
+    if (numPages <= 1) return;
     const scrollTop = viewport.scrollTop;
     const pageWrappers = viewport.querySelectorAll<HTMLElement>(".sp-pdf-page-wrapper");
 
@@ -662,12 +781,46 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       } else if (e.ctrlKey && e.key === "0") {
         e.preventDefault();
         setScale(1.0);
+      } else if (e.key === "h" || e.key === "H") {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          toggleLockHorizontalScroll();
+        }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, currentPage, scrollToPage, active, expanded, toggleFullscreen]);
+  }, [onClose, currentPage, scrollToPage, active, expanded, toggleFullscreen, toggleLockHorizontalScroll]);
+
+  // Clean clipboard copy handler: copies normalized plain-text without fragmented HTML spans
+  // This prevents rich-text editors (like Gemini Web UI, Google Docs, Notion) from parsing
+  // fragmented absolute-positioned PDF.js spans and mangling math/text formatting on paste.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    function handleCopy(e: ClipboardEvent) {
+      const selection = document.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+
+      const anchorNode = selection.anchorNode;
+      if (!anchorNode || !viewport?.contains(anchorNode)) return;
+
+      const rawText = selection.toString();
+      if (!rawText) return;
+
+      const cleanedText = typeof (pdfjsLib as any).normalizeUnicode === "function"
+        ? (pdfjsLib as any).normalizeUnicode(rawText.replace(/\0/g, ""))
+        : rawText.replace(/\0/g, "");
+
+      e.clipboardData?.setData("text/plain", cleanedText);
+      e.preventDefault();
+    }
+
+    viewport.addEventListener("copy", handleCopy);
+    return () => viewport.removeEventListener("copy", handleCopy);
+  }, []);
 
   // Touch pinch-to-zoom, double-tap zoom, and trackpad pinch gesture handling
   useEffect(() => {
@@ -721,6 +874,12 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
 
         e.preventDefault();
       } else if (e.touches.length === 1 && !isPinching) {
+        // If touching selectable text, bypass custom gesture handling completely so native mobile selection, loupe & handles work
+        const target = e.target as HTMLElement | null;
+        if (target && (target.closest(".textLayer") || target.closest(".markedContent"))) {
+          return;
+        }
+
         const now = Date.now();
         const t = e.touches[0];
         const timeDiff = now - lastTap.time;
@@ -1075,6 +1234,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           </div>
           <div className="sp-pdf-header-actions">
             <button type="button" className="sp-pdf-fullscreen-btn" onClick={() => void toggleFullscreen()}
+              onPointerUp={(e) => e.currentTarget.blur()}
               aria-label={expanded ? "Exit fullscreen" : "Enter fullscreen"} title={expanded ? "Exit fullscreen (F)" : "Fullscreen (F)"} aria-pressed={expanded}>
               {expanded ? (
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1089,6 +1249,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
           <button
             className="sp-pdf-close-btn"
             onClick={onClose}
+            onPointerUp={(e) => e.currentTarget.blur()}
             aria-label="Close Preview (Esc)"
             title="Close (Esc)"
           >
@@ -1118,6 +1279,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
               className="sp-pdf-tool-btn"
               disabled={currentPage <= 1}
               onClick={() => scrollToPage(currentPage - 1)}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Previous page (Left Arrow)"
               aria-label="Previous page"
             >
@@ -1148,6 +1310,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
               className="sp-pdf-tool-btn"
               disabled={currentPage >= numPages}
               onClick={() => scrollToPage(currentPage + 1)}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Next page (Right Arrow)"
               aria-label="Next page"
             >
@@ -1163,6 +1326,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <button
               className="sp-pdf-tool-btn"
               onClick={() => setRotation((r) => (r + 90) % 360)}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Rotate 90 degrees"
               aria-label="Rotate"
             >
@@ -1176,6 +1340,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <button
               className="sp-pdf-tool-btn"
               onClick={() => setScale((s) => Math.max(0.4, Number((s - 0.15).toFixed(2))))}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Zoom out (-)"
               aria-label="Zoom out"
             >
@@ -1189,6 +1354,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <button
               className="sp-pdf-tool-btn"
               onClick={() => setScale((s) => Math.min(3.0, Number((s + 0.15).toFixed(2))))}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Zoom in (+)"
               aria-label="Zoom in"
             >
@@ -1201,11 +1367,27 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <button
               className="sp-pdf-tool-btn"
               onClick={() => { setScale(1.0); setFitWidth(true); }}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Fit page to available width"
               aria-label="Fit to width"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M4 5v14M20 5v14M5 12h14m-4-4 4 4-4 4M9 8l-4 4 4 4" />
+              </svg>
+            </button>
+
+            <button
+              className={`sp-pdf-tool-btn sp-pdf-lock-btn${lockHorizontalScroll ? " active" : ""}`}
+              onClick={toggleLockHorizontalScroll}
+              onPointerUp={(e) => e.currentTarget.blur()}
+              title={lockHorizontalScroll ? "Unlock horizontal scroll (H)" : "Lock horizontal scroll (H)"}
+              aria-label={lockHorizontalScroll ? "Unlock horizontal scroll" : "Lock horizontal scroll"}
+              aria-pressed={lockHorizontalScroll}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d={lockHorizontalScroll ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V7a4 4 0 0 1 7.5-2"} />
+                <path d="M2 16h1M21 16h1" />
               </svg>
             </button>
           </div>
@@ -1301,6 +1483,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <button
               className="sp-pdf-tool-btn"
               onClick={handlePrint}
+              onPointerUp={(e) => e.currentTarget.blur()}
               title="Print Document"
               aria-label="Print Document"
             >
@@ -1316,7 +1499,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
         {/* 3. Document Workspace with continuous document flow */}
         <main
           ref={viewportRef}
-          className="sp-pdf-canvas-viewport"
+          className={`sp-pdf-canvas-viewport${lockHorizontalScroll ? " sp-pdf-lock-hscroll" : ""}`}
           onScroll={handleViewportScroll}
         >
           {pinchZoomDisplay !== null && (

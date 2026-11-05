@@ -200,6 +200,7 @@ export function FileTile({
           type="button"
           className={`sp-file-like-btn${liked ? " liked" : ""}`}
           onClick={handleToggleLike}
+          onPointerUp={(e) => e.currentTarget.blur()}
           aria-label={liked ? "Liked" : "Like"}
           title={liked ? "Liked" : "Like"}
         >
@@ -223,18 +224,21 @@ export function FileTile({
         <button type="button" className={`sp-file-bookmark-btn${isBookmarked ? " bookmarked" : ""}`}
           aria-label={isBookmarked ? "Remove bookmark" : "Bookmark"} title={isBookmarked ? "Remove bookmark" : "Bookmark"}
           aria-pressed={isBookmarked} disabled={!bookmarkReady || bookmarkBusy}
-          onClick={event => {event.stopPropagation(); void toggleBookmarkAction();}}>
+          onClick={event => {event.stopPropagation(); void toggleBookmarkAction();}}
+          onPointerUp={(e) => e.currentTarget.blur()}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill={isBookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z" /></svg>
         </button>
 
         <div className="sp-popup-anchor">
           <button
-            className="sp-dots-btn"
+            className={`sp-dots-btn${menuOpen ? " active" : ""}`}
             aria-label="More options"
+            aria-expanded={menuOpen}
             onClick={(e) => {
               e.stopPropagation();
               setMenuOpen((v) => !v);
             }}
+            onPointerUp={(e) => e.currentTarget.blur()}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
           </button>

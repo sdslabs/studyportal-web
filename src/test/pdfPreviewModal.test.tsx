@@ -159,6 +159,118 @@ describe("PdfPreviewModal", () => {
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
+  it("supports toggling horizontal scroll lock via button and H shortcut", async () => {
+    const dummyBytes = new Uint8Array([37, 80, 68, 70]);
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(dummyBytes);
+
+    const onClose = vi.fn();
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Offline")).toBeInTheDocument();
+    });
+
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport");
+    expect(viewport).toBeInTheDocument();
+    expect(viewport).not.toHaveClass("sp-pdf-lock-hscroll");
+
+    const lockBtn = screen.getByLabelText("Lock horizontal scroll");
+    expect(lockBtn).toHaveAttribute("aria-pressed", "false");
+    expect(lockBtn).not.toHaveClass("active");
+
+    // Click to lock
+    fireEvent.click(lockBtn);
+    expect(screen.getByLabelText("Unlock horizontal scroll")).toHaveAttribute("aria-pressed", "true");
+    expect(viewport).toHaveClass("sp-pdf-lock-hscroll");
+
+    // Click to unlock
+    fireEvent.click(screen.getByLabelText("Unlock horizontal scroll"));
+    expect(screen.getByLabelText("Lock horizontal scroll")).toHaveAttribute("aria-pressed", "false");
+    expect(viewport).not.toHaveClass("sp-pdf-lock-hscroll");
+
+    // Toggle via 'H' keyboard shortcut
+    fireEvent.keyDown(window, { key: "h" });
+    expect(screen.getByLabelText("Unlock horizontal scroll")).toHaveAttribute("aria-pressed", "true");
+    expect(viewport).toHaveClass("sp-pdf-lock-hscroll");
+
+    // Press 'h' again to unlock
+    fireEvent.keyDown(window, { key: "h" });
+    expect(screen.getByLabelText("Lock horizontal scroll")).toHaveAttribute("aria-pressed", "false");
+    expect(viewport).not.toHaveClass("sp-pdf-lock-hscroll");
+  });
+
+  it("renders a textLayer container on rendered page wrappers for text selection", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+
+    const onClose = vi.fn();
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      const pageWrapper = container.querySelector(".sp-pdf-page-wrapper") as HTMLElement;
+      expect(pageWrapper).toBeInTheDocument();
+      const textLayer = pageWrapper?.querySelector(".textLayer") as HTMLElement;
+      expect(textLayer).toBeInTheDocument();
+      expect(pageWrapper.style.getPropertyValue("--scale-round-x")).toBe("1px");
+      expect(pageWrapper.style.getPropertyValue("--scale-round-y")).toBe("1px");
+      expect(pageWrapper.style.getPropertyValue("--total-scale-factor")).toBeTruthy();
+    });
+  });
+
+  it("copies clean normalized plain text without fragmented HTML spans", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
+    vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
+
+    const onClose = vi.fn();
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={onClose} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector(".sp-pdf-page-wrapper")).toBeInTheDocument();
+    });
+
+    const viewport = container.querySelector(".sp-pdf-canvas-viewport") as HTMLElement;
+    expect(viewport).toBeInTheDocument();
+
+    const mockSelection = {
+      rangeCount: 1,
+      isCollapsed: false,
+      anchorNode: viewport.querySelector(".sp-pdf-page-wrapper"),
+      toString: () => "Let σ ∈ Sn be a product of disjoint cycles\0",
+    };
+    vi.spyOn(document, "getSelection").mockReturnValue(mockSelection as any);
+
+    const setDataMock = vi.fn();
+    const clipboardEvent = new Event("copy", { bubbles: true, cancelable: true });
+    Object.defineProperty(clipboardEvent, "clipboardData", {
+      value: { setData: setDataMock },
+    });
+
+    viewport.dispatchEvent(clipboardEvent);
+
+    expect(setDataMock).toHaveBeenCalledWith(
+      "text/plain",
+      "Let σ ∈ Sn be a product of disjoint cycles"
+    );
+  });
+
   it("falls back to browser download when Save As fails at a restricted location", async () => {
     vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf);
     vi.spyOn(remoteDataSource, "fetchFile").mockResolvedValue(mockFile.s3Url);
@@ -355,6 +467,50 @@ describe("PDF fullscreen and nested dialog controls", () => {
     await waitFor(() => {
       expect(screen.getByText("100%")).toBeInTheDocument();
     });
+  });
+
+  it("preserves native double-tap selection on text elements without triggering zoom", async () => {
+    vi.spyOn(offlineStorage, "get").mockResolvedValue(minimalPdf.slice());
+    const { container } = render(
+      <SnackbarProvider>
+        <StoreProvider>
+          <PdfPreviewModal file={mockFile} onClose={vi.fn()} />
+        </StoreProvider>
+      </SnackbarProvider>
+    );
+
+    await screen.findByText("Offline");
+    const textLayer = await waitFor(() => {
+      const el = container.querySelector(".textLayer");
+      expect(el).toBeInTheDocument();
+      return el as HTMLElement;
+    });
+
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Touch pointerdown should NOT add selecting class (which would block mobile handles)
+    fireEvent.pointerDown(textLayer, { pointerType: "touch" });
+    expect(textLayer).not.toHaveClass("selecting");
+
+    // Mouse pointerdown DOES add selecting class for desktop drag selection
+    fireEvent.pointerDown(textLayer, { pointerType: "mouse" });
+    expect(textLayer).toHaveClass("selecting");
+    fireEvent.pointerUp(document);
+    expect(textLayer).not.toHaveClass("selecting");
+
+    // Double-tapping on textLayer does NOT trigger double-tap zoom (zoom stays 100%)
+    fireEvent.touchStart(textLayer, {
+      touches: [{ clientX: 120, clientY: 150 }],
+    });
+    fireEvent.touchEnd(textLayer, { touches: [] });
+
+    fireEvent.touchStart(textLayer, {
+      touches: [{ clientX: 122, clientY: 152 }],
+    });
+    fireEvent.touchEnd(textLayer, { touches: [] });
+
+    // Zoom remains at 100% (not hijacked to 180%) so native selection handles can appear
+    expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
   it("supports trackpad pinch-to-zoom via ctrl+wheel", async () => {
