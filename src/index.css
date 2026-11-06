@@ -5469,10 +5469,11 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   touch-action: auto !important;
   pointer-events: auto;
   box-sizing: content-box;
+  mix-blend-mode: multiply;
   --min-font-size: 1;
   --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
-  --sp-pdf-selection-bg: rgba(50, 112, 228, 0.28);
+  --sp-pdf-selection-bg: #b4d5fe;
 }
 
 .sp-pdf-page-wrapper .textLayer * {
@@ -5514,11 +5515,13 @@ body.sp-dark .sp-activity-submitted-by .submitter {
 }
 
 .sp-pdf-page-wrapper .textLayer ::-moz-selection {
-  background: var(--sp-pdf-selection-bg, rgba(50, 112, 228, 0.28));
+  background: var(--sp-pdf-selection-bg, #b4d5fe);
+  color: transparent;
 }
 
 .sp-pdf-page-wrapper .textLayer ::selection {
-  background: var(--sp-pdf-selection-bg, rgba(50, 112, 228, 0.28));
+  background: var(--sp-pdf-selection-bg, #b4d5fe);
+  color: transparent;
 }
 
 .sp-pdf-page-wrapper .textLayer br::-moz-selection {
@@ -5816,6 +5819,7 @@ body.sp-dark .sp-activity-submitted-by .submitter {
     margin-right: auto;
     border-radius: 2px;
     box-shadow: 0 3px 12px rgba(32, 40, 76, 0.16), 0 1px 3px rgba(32, 40, 76, 0.08);
+    isolation: isolate;
   }
 
   .sp-pdf-page-badge {
