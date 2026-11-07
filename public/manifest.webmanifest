@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "StudyPortal",
+  "short_name": "StudyPortal",
+  "description": "Academic resource sharing platform for IIT Roorkee by SDSLabs",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#18181b",
+  "theme_color": "#18181b",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/brand/studyportal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/studyportal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/studyportal-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/studyportal-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

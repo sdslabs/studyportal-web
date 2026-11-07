@@ -6,8 +6,9 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?v=3" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="/brand/favicon.svg?v=3" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>StudyPortal | Notes, Past Papers &amp; Books for IIT Roorkee | SDSLabs</title>
+    <title>StudyPortal</title>
 
     <meta
       name="description"
@@ -26,10 +27,10 @@
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://studyportal.sdslabs.co/" />
-    <meta property="og:title" content="StudyPortal | Notes, Past Papers &amp; Books for IIT Roorkee" />
+    <meta property="og:title" content="StudyPortal" />
     <meta
       property="og:description"
-      content="Less searching. More studying. Lecture notes, previous year question papers (PYQs), and books organized by course."
+      content="Less searching. More studying. Lecture notes, previous year question papers (PYQs), and books organized by course for IIT Roorkee students."
     />
     <meta property="og:image" content="https://studyportal.sdslabs.co/brand/studyportal-512.png" />
     <meta property="og:image:width" content="512" />
@@ -42,34 +43,55 @@
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:site" content="@sdslabs" />
     <meta name="twitter:creator" content="@sdslabs" />
-    <meta name="twitter:title" content="StudyPortal | Notes, Past Papers &amp; Books for IIT Roorkee" />
+    <meta name="twitter:title" content="StudyPortal" />
     <meta
       name="twitter:description"
       content="Less searching. More studying. Course notes, past papers, and books for IIT Roorkee by SDSLabs."
     />
     <meta name="twitter:image" content="https://studyportal.sdslabs.co/brand/studyportal-512.png" />
 
-    <!-- Mobile Web App -->
+    <!-- Mobile Web App & PWA -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="StudyPortal" />
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "StudyPortal",
-        "url": "https://studyportal.sdslabs.co",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "All",
-        "description": "Academic resource sharing platform for IIT Roorkee courses, lecture notes, and previous year exam papers.",
-        "creator": {
-          "@type": "Organization",
-          "name": "SDSLabs",
-          "url": "https://sdslabs.co"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "StudyPortal",
+            "alternateName": [
+              "StudyPortal IIT Roorkee",
+              "SDSLabs StudyPortal",
+              "IITR StudyPortal"
+            ],
+            "url": "https://studyportal.sdslabs.co/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "StudyPortal",
+            "url": "https://studyportal.sdslabs.co",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "description": "Academic resource sharing platform for IIT Roorkee courses, lecture notes, and previous year exam papers.",
+            "creator": {
+              "@type": "Organization",
+              "name": "SDSLabs",
+              "url": "https://sdslabs.co"
+            }
+          }
+        ]
+      }
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
       }
     </script>
   </head>
