@@ -16,6 +16,9 @@ import { ProjectsHomeSection } from "../components/HomeSections";
 import { authDataSource } from "../auth/authDataSource";
 import { ServerException } from "../api/client";
 
+// Exercise retained sharing behavior for a future rollout.
+vi.mock("../featureFlags", () => ({ PROJECT_SHARING_ENABLED: true }));
+
 const mockPush = vi.fn();
 const mockPop = vi.fn();
 const mockSwitchTab = vi.fn();

@@ -1,3 +1,4 @@
+import { PROJECT_SHARING_ENABLED } from "../featureFlags";
 import { CreateProjectModal } from "./CreateProjectModal";
 /// Ports of pinned_section.dart, recent_section.dart, bookmarked_section.dart
 /// and downloaded_section.dart — the white section cards on the Home page.
@@ -417,7 +418,7 @@ export function ProjectsHomeSection({
       )}
 
       {/* Share Modal */}
-      {shareProject && (
+      {PROJECT_SHARING_ENABLED && shareProject && (
         <ShareProjectModal
           project={shareProject}
           onClose={() => setShareProject(null)}

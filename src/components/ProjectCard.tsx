@@ -1,3 +1,4 @@
+import { PROJECT_SHARING_ENABLED } from "../featureFlags";
 import { cardBackground } from "../theme/cardPalette";
 import { useState, useMemo, useRef } from "react";
 import type { SPProject } from "../types";
@@ -32,6 +33,7 @@ export function ProjectCard({
   onDelete?: (project: SPProject) => void;
   colorIndex?: number;
 }) {
+  const sharingAvailable = PROJECT_SHARING_ENABLED && Boolean(onShare);
   const [menuOpen, setMenuOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +70,7 @@ export function ProjectCard({
       />
 
       {/* Top-Left Floating Frosted Glass Badge */}
-      {project.isPublic ? (
+      {PROJECT_SHARING_ENABLED && (project.isPublic ? (
         <span
           className="sp-component-badge sp-badge--top-left sp-project-pill-badge shared"
           title="Public read-only link active"
@@ -90,7 +92,7 @@ export function ProjectCard({
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </span>
-      )}
+      ))}
 
       {/* Titles Section matching CourseCard */}
       <div className="titles">
@@ -99,7 +101,7 @@ export function ProjectCard({
             {project.name}
           </span>
 
-          {(onShare || onEdit || onDelete) && (
+          {(sharingAvailable || onEdit || onDelete) && (
             <div
               className="sp-popup-anchor"
               ref={anchorRef}
@@ -130,7 +132,7 @@ export function ProjectCard({
 
               {menuOpen && (
                 <SPopupMenu anchorRef={anchorRef} onClose={() => setMenuOpen(false)}>
-                  {onShare && (
+                  {sharingAvailable && onShare && (
                     <button
                       type="button"
                       className="sp-popup-item"
