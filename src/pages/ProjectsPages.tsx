@@ -1,3 +1,4 @@
+import { PROJECT_SHARING_ENABLED } from "../featureFlags";
 import { CreateProjectModal } from "../components/CreateProjectModal";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { SPProject, SPFile, FileType } from "../types";
@@ -251,7 +252,7 @@ export function ProjectsListPage() {
       )}
 
       {/* Share Modal */}
-      {shareProject && (
+      {PROJECT_SHARING_ENABLED && shareProject && (
         <ShareProjectModal
           project={shareProject}
           onClose={() => setShareProject(null)}
@@ -576,20 +577,22 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
           title={project.name}
           action={
             <div className="sp-project-detail-actions">
-              <button
-                type="button"
-                className="sp-btn-secondary sp-head-action-btn"
-                onClick={() => setShareModalOpen(true)}
-              >
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                </svg>
-                <span>{project.isPublic ? "Share Link" : "Share"}</span>
-              </button>
+              {PROJECT_SHARING_ENABLED && (
+                <button
+                  type="button"
+                  className="sp-btn-secondary sp-head-action-btn"
+                  onClick={() => setShareModalOpen(true)}
+                >
+                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                  <span>{project.isPublic ? "Share Link" : "Share"}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="sp-btn-secondary sp-head-action-btn"
@@ -620,7 +623,7 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
       </div>
 
       {/* Share Modal */}
-      {shareModalOpen && (
+      {PROJECT_SHARING_ENABLED && shareModalOpen && (
         <ShareProjectModal
           project={project}
           onClose={() => setShareModalOpen(false)}
@@ -709,6 +712,20 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
 // ---------------------------------------------------------------------------
 
 export function SharedProjectPage({ token }: { token: string }) {
+  if (!PROJECT_SHARING_ENABLED) {
+    return (
+      <div className="sp-page sp-shared-project-page">
+        <div className="sp-projects-empty-state">
+          <h3 className="sp-empty-title">Project sharing is currently unavailable</h3>
+          <a href="/" className="sp-btn-primary">Go to StudyPortal Home</a>
+        </div>
+      </div>
+    );
+  }
+  return <EnabledSharedProjectPage token={token} />;
+}
+
+function EnabledSharedProjectPage({ token }: { token: string }) {
   const [project, setProject] = useState<SPProject | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
