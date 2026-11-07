@@ -384,6 +384,48 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
   const [scale, setScale] = useState(1.0);
   const [fitWidth, setFitWidth] = useState(false);
   const [rotation, setRotation] = useState(0);
+
+  const [topBarHovered, setTopBarHovered] = useState(false);
+  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    };
+  }, []);
+
+  const handleDialogMouseMove = (e: React.MouseEvent) => {
+    if (!expanded) return;
+    if (e.clientY <= 96) {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+        hoverTimeoutRef.current = null;
+      }
+      setTopBarHovered(true);
+    } else if (e.clientY > 110) {
+      if (!hoverTimeoutRef.current) {
+        hoverTimeoutRef.current = setTimeout(() => {
+          setTopBarHovered(false);
+          hoverTimeoutRef.current = null;
+        }, 200);
+      }
+    }
+  };
+
+  const handleDialogMouseLeave = () => {
+    if (!expanded) return;
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+    setTopBarHovered(false);
+  };
+
+  const handleViewportClick = () => {
+    if (expanded) {
+      setTopBarHovered((prev) => !prev);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [loadingMsg, setLoadingMsg] = useState("Loading document...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -1226,7 +1268,47 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
       aria-modal="true"
       aria-label={`Preview of ${file.name}`}
     >
-      <div className="sp-pdf-preview-dialog" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="sp-pdf-preview-dialog"
+        onClick={(e) => e.stopPropagation()}
+        onMouseMove={handleDialogMouseMove}
+        onMouseLeave={handleDialogMouseLeave}
+      >
+        <div
+          className="sp-pdf-top-hover-zone"
+          aria-hidden="true"
+          onMouseEnter={() => {
+            if (expanded) {
+              if (hoverTimeoutRef.current) {
+                clearTimeout(hoverTimeoutRef.current);
+                hoverTimeoutRef.current = null;
+              }
+              setTopBarHovered(true);
+            }
+          }}
+        />
+        <div
+          className={`sp-pdf-top-bars${topBarHovered ? " visible" : ""}`}
+          onMouseEnter={() => {
+            if (expanded) {
+              if (hoverTimeoutRef.current) {
+                clearTimeout(hoverTimeoutRef.current);
+                hoverTimeoutRef.current = null;
+              }
+              setTopBarHovered(true);
+            }
+          }}
+          onMouseLeave={() => {
+            if (expanded) {
+              if (!hoverTimeoutRef.current) {
+                hoverTimeoutRef.current = setTimeout(() => {
+                  setTopBarHovered(false);
+                  hoverTimeoutRef.current = null;
+                }, 200);
+              }
+            }
+          }}
+        >
         {/* 1. Header Bar matching StudyPortal brand & user screenshot */}
         <header className="sp-pdf-preview-header">
           <div className="sp-pdf-header-title" title={headerTitle}>
@@ -1495,12 +1577,14 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             </button>
           </div>
         </nav>
+        </div>
 
         {/* 3. Document Workspace with continuous document flow */}
         <main
           ref={viewportRef}
           className={`sp-pdf-canvas-viewport${lockHorizontalScroll ? " sp-pdf-lock-hscroll" : ""}`}
           onScroll={handleViewportScroll}
+          onClick={handleViewportClick}
         >
           {pinchZoomDisplay !== null && (
             <div className="sp-pdf-pinch-indicator" role="status" aria-live="polite">

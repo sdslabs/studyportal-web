@@ -3312,7 +3312,7 @@ body.sp-dark .sp-dept-select {
   width: 100%;
   min-height: 170px;
   background: var(--sp-soft-surface);
-  border: 1.5px dashed var(--sp-grey-little-dark);
+  border: 2px dotted var(--sp-grey-little-dark);
   border-radius: var(--sp-radius-card);
   display: flex;
   flex-direction: column;
@@ -4132,31 +4132,90 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 32px 20px;
   text-align: center;
+  box-sizing: border-box;
 }
 .sp-failure-view .column {
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 420px;
+  max-width: 440px;
+  width: 100%;
+}
+.sp-failure-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(207, 65, 65, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+:root[data-theme="dark"] .sp-failure-icon-wrap {
+  background: rgba(255, 150, 150, 0.12);
+}
+.sp-server-down-icon {
+  color: var(--sp-red, #cf4141);
 }
 .sp-failure-view .err-icon {
-  color: var(--sp-red);
+  color: var(--sp-red, #cf4141);
 }
 .sp-failure-view .offline-icon {
-  color: #808080;
+  color: var(--sp-hint-grey, #808080);
 }
 .sp-failure-view h3 {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 16px 0 8px;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--sp-heading, var(--sp-royal-blue));
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
 }
 .sp-failure-view p {
   font-size: 14px;
-  color: #808080;
+  color: var(--sp-hint-grey, #808080);
   margin: 0;
-  line-height: 1.55;
+  line-height: 1.6;
+}
+.sp-failure-detail {
+  margin-top: 12px;
+  padding: 6px 14px;
+  background: var(--sp-soft-surface);
+  border: 1px solid var(--sp-stroke-grey);
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--sp-hint-grey);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-failure-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  width: 100%;
+  max-width: 260px;
+}
+.sp-failure-actions .retry-wrap {
+  width: 100%;
+  margin: 0;
+}
+.sp-failure-secondary-btn {
+  font-size: 13px;
+  color: var(--sp-light-blue, #3270e4);
+  background: transparent;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: opacity 0.15s ease;
+}
+.sp-failure-secondary-btn:hover {
+  opacity: 0.8;
 }
 .sp-failure-view .retry-wrap {
   margin-top: 24px;
@@ -4292,20 +4351,214 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   .sp-landing-desktop-break { display: none; }
 }
 @media (max-width: 719px) {
-  .sp-landing { padding-inline: 24px; }
-  .sp-landing-header { min-height: 88px; }
-  .sp-landing-wordmark { font-size: 18px; gap: 9px; }
-  .sp-landing-logo { width: 36px; height: 36px; }
-  .sp-landing-main { max-width: 460px; padding-block: 32px; gap: 28px; }
-  .sp-landing-intro h1 { font-size: clamp(36px, 9vw, 46px); }
-  .sp-landing-description { font-size: 12px; margin-top: 16px; }
-  .sp-landing-signin-action { margin-top: 0; }
-  .sp-landing-preview { margin-top: 12px; display: block; }
-  .sp-landing-feature-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1.3fr 1fr; gap: 12px; height: 390px; }
-  .sp-landing-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .sp-landing-preview .sp-landing-courses > :nth-child(n + 3) { display: none !important; }
-  .sp-landing-footer { max-width: 460px; flex-wrap: wrap; justify-content: center; text-align: center; padding-block: 16px 24px; font-size: 10px; }
-  .sp-landing-footer > span { display: none; }
+  .sp-landing {
+    min-height: 100dvh;
+    padding-inline: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+  .sp-landing-header {
+    min-height: 52px;
+    padding-block: 16px;
+    flex-shrink: 0;
+    width: 100%;
+  }
+  .sp-landing-wordmark {
+    font-size: 18px;
+    gap: 10px;
+  }
+  .sp-landing-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .sp-landing-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding-block: 20px;
+    gap: 32px;
+    text-align: center;
+  }
+  .sp-landing-intro {
+    max-width: 100%;
+  }
+  .sp-landing-intro h1 {
+    font-size: clamp(28px, 7.8vw, 36px);
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+  }
+  .sp-landing-description {
+    font-size: 13.5px;
+    line-height: 1.55;
+    margin-top: 12px;
+    padding-inline: 8px;
+    max-width: 320px;
+    margin-inline: auto;
+  }
+  .sp-landing-signin {
+    width: 100%;
+    max-width: 300px;
+    margin-top: 0;
+  }
+  .sp-landing-signin-action {
+    margin-top: 0;
+  }
+  .sp-landing-signin-action .sp-material-btn {
+    min-height: 50px;
+    font-size: 14.5px;
+    border-radius: 8px;
+  }
+  .sp-landing-signin-note {
+    margin: 12px 0 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .sp-landing-preview {
+    display: none !important;
+  }
+  .sp-landing-preview-heading {
+    margin-bottom: 16px;
+    font-size: 12px;
+    gap: 8px;
+    padding-inline: 2px;
+  }
+  .sp-landing-preview-heading > :first-child {
+    font-weight: 600;
+  }
+  .sp-landing-feature-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: auto;
+    min-height: 0;
+    width: 100%;
+    min-width: 0;
+  }
+  .sp-landing-courses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+  .sp-landing-preview .sp-landing-courses > :nth-child(n + 3) {
+    display: none !important;
+  }
+  .sp-landing-preview :is(.sp-course-card, .sp-project-card) {
+    height: 128px !important;
+    aspect-ratio: auto !important;
+    padding: 0 !important;
+    border-radius: var(--sp-radius-card);
+  }
+  .sp-landing-preview :is(.sp-course-card, .sp-project-card) .titles {
+    padding: 0 12px 14px 12px;
+  }
+  .sp-landing-preview :is(.sp-course-card, .sp-project-card) .code {
+    font-size: 15px;
+  }
+  .sp-landing-preview :is(.sp-course-card, .sp-project-card) .name {
+    font-size: 11.5px;
+    margin-top: 4px;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+  }
+  .sp-landing-materials {
+    padding: 16px;
+    gap: 12px;
+    border-radius: var(--sp-radius-card);
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .sp-landing-file-section-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    margin: 0 2px 2px;
+  }
+  .sp-landing-preview .sp-file-tile {
+    min-height: 50px;
+    height: auto;
+    padding: 4px 0;
+    box-sizing: border-box;
+  }
+  .sp-landing-preview .sp-file-type-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 9.5px;
+    border-radius: 6px;
+  }
+  .sp-landing-preview .sp-file-tile .file-meta {
+    margin-left: 12px;
+    margin-right: 8px;
+  }
+  .sp-landing-preview .sp-file-tile .file-name {
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+  .sp-landing-preview .sp-file-tile .file-course {
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  .sp-landing-preview .sp-file-tile .sp-file-actions {
+    gap: 4px;
+  }
+  .sp-landing-preview .sp-file-like-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 2px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .sp-landing-preview .sp-file-like-btn .sp-like-icon {
+    width: 14px;
+    height: 14px;
+  }
+  .sp-landing-preview .sp-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+  .sp-landing-preview .sp-icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .sp-landing-feature-controls {
+    margin-top: 20px;
+    gap: 8px;
+  }
+  .sp-landing-feature-controls .sp-landing-feature-arrow {
+    width: 32px;
+    height: 32px;
+  }
+  .sp-landing-feature-controls .sp-landing-feature-arrow svg {
+    width: 15px;
+    height: 15px;
+  }
+  .sp-landing-feature-controls .sp-landing-feature-dot {
+    width: 24px;
+    height: 32px;
+  }
+  .sp-landing-footer {
+    width: 100%;
+    max-width: 420px;
+    margin-inline: auto;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    padding-block: 16px 24px;
+    font-size: 11px;
+    gap: 10px;
+  }
+  .sp-landing-footer > span {
+    display: none;
+  }
 }
 
 /* ============================================================
@@ -6182,11 +6435,11 @@ body.sp-dark .sp-activity-submitted-by .submitter {
   transform: none !important;
 }
 
-/* New Project Card - Styled like upload dropzone with soft greyish-blue bg, gentle dashed border & blue icon */
+/* New Project Card - Styled like upload dropzone with soft greyish-blue bg, gentle dotted border & blue icon */
 .sp-new-project-card {
   position: relative;
   background: var(--sp-soft-surface);
-  border: 1.5px dashed var(--sp-grey-little-dark, #cbd5e1);
+  border: 2px dotted var(--sp-grey-little-dark, #cbd5e1);
   border-radius: var(--sp-radius-card);
   aspect-ratio: 1 / 1 !important;
   width: 100% !important;
@@ -6869,6 +7122,112 @@ body.sp-dark .sp-btn-secondary:hover:not(:disabled) {
 .sp-pdf-preview-backdrop.sp-pdf-expanded { padding: 0; }
 .sp-pdf-expanded .sp-pdf-preview-dialog {
   width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0;
+}
+.sp-pdf-top-bars {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 100%;
+}
+.sp-pdf-top-hover-zone {
+  display: none;
+}
+.sp-pdf-expanded .sp-pdf-top-hover-zone {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  z-index: 999;
+  pointer-events: auto;
+}
+.sp-pdf-expanded .sp-pdf-top-bars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  pointer-events: auto;
+}
+/* On desktop: keep the very top header (file name, exit fullscreen, cross) visible, and reveal options toolbar on hover */
+.sp-pdf-expanded .sp-pdf-top-hover-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  z-index: 999;
+  pointer-events: auto;
+}
+.sp-pdf-expanded .sp-pdf-top-bars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  pointer-events: auto;
+}
+.sp-pdf-expanded .sp-pdf-preview-header {
+  position: relative;
+  z-index: 1002;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+.sp-pdf-expanded .sp-pdf-toolbar {
+  position: relative;
+  z-index: 1001;
+  transform: translateY(-100%);
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform 0.18s ease, opacity 0.14s ease, max-height 0.18s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.sp-pdf-expanded .sp-pdf-top-hover-zone:hover + .sp-pdf-top-bars .sp-pdf-toolbar,
+.sp-pdf-expanded .sp-pdf-top-bars:hover .sp-pdf-toolbar,
+.sp-pdf-expanded .sp-pdf-top-bars:focus-within .sp-pdf-toolbar,
+.sp-pdf-expanded .sp-pdf-top-bars.visible .sp-pdf-toolbar {
+  transform: translateY(0);
+  opacity: 1;
+  max-height: 52px;
+  overflow: visible;
+  pointer-events: auto;
+}
+.sp-pdf-expanded .sp-pdf-canvas-viewport {
+  padding-top: 48px;
+}
+
+/* On mobile / touch devices: no hover exists, keep display options toolbar directly visible and in flow */
+@media (max-width: 719px), (hover: none) {
+  .sp-pdf-expanded .sp-pdf-top-hover-zone {
+    display: none !important;
+  }
+  .sp-pdf-expanded .sp-pdf-top-bars {
+    position: relative !important;
+    top: auto;
+    left: auto;
+    right: auto;
+    z-index: 10;
+  }
+  .sp-pdf-expanded .sp-pdf-preview-header {
+    position: relative !important;
+    box-shadow: none !important;
+  }
+  .sp-pdf-expanded .sp-pdf-toolbar {
+    position: relative !important;
+    transform: none !important;
+    opacity: 1 !important;
+    max-height: none !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    pointer-events: auto !important;
+    box-shadow: none !important;
+  }
+  .sp-pdf-expanded .sp-pdf-canvas-viewport {
+    padding-top: 0 !important;
+  }
 }
 .sp-field-help { font-size: 12px; color: var(--sp-font-grey, #646675); margin: 6px 0 0; }
 

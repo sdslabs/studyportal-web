@@ -15,6 +15,7 @@ import {
 import { SeeAllPinnedSkeleton, SeeAllFilesSkeleton } from "../components/Loader";
 import {
   ConnectivityAwareFailureView,
+  BackendFailureView,
 } from "../components/ConnectivityAwareFailureView";
 import { ScrollSection } from "../components/ScrollSection";
 import { CourseCard } from "../components/Cards";
@@ -182,7 +183,6 @@ function FailurePage({
   message: string;
   onRetry: () => void;
 }) {
-  const nav = useDestinationNav();
   return (
     <>
       <PageHead title={title} />
@@ -190,13 +190,11 @@ function FailurePage({
         <ConnectivityAwareFailureView
           onRetry={onRetry}
           onlineErrorBuilder={() => (
-            <div className="sp-failure-view">
-              <div className="column">
-                <ErrorOutlineIcon size={64} className="err-icon" />
-                <h3>Error loading {title.toLowerCase()}</h3>
-                <p>{message}</p>
-              </div>
-            </div>
+            <BackendFailureView
+              title={`Unable to load ${title.toLowerCase()}`}
+              message={message}
+              onRetry={onRetry}
+            />
           )}
         />
       </div>

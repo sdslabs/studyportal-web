@@ -31,6 +31,7 @@
   --sp-shadow-lg: 0 12px 40px #0006;
   --sp-shadow-panel: 0 2px 4px rgb(0 0 0 / 10%), 0 8px 24px rgb(0 0 0 / 14%);
 }
+
 .sp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 /* The thumb moves between sun and moon; the whole track is a keyboard-operable switch. */
 .sp-appearance-control {
@@ -111,10 +112,19 @@
   .sp-semester-block, .sp-search-results-box, .sp-activity-card,
   .sp-action-buttons, .sp-not-found, .sp-section-empty, .sp-activity-empty,
   .sp-web-skeleton-card, .sp-projects-empty-state, .sp-project-hero-card,
-  .sp-shared-banner, .sp-new-project-card, .sp-dropzone
+  .sp-shared-banner
 ) {
   border-color: transparent;
   box-shadow: var(--sp-shadow-panel);
+}
+:root[data-theme="dark"] :is(.sp-new-project-card, .sp-dropzone) {
+  border-color: var(--sp-grey-little-dark);
+  border-style: dotted;
+  border-width: 2px;
+  box-shadow: none;
+}
+:root[data-theme="dark"] :is(.sp-new-project-card, .sp-dropzone):hover {
+  border-color: var(--sp-light-blue);
 }
 :root[data-theme="dark"] .sp-skeleton-course-card {
   border-color: transparent !important;

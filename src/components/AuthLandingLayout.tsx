@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { AppearanceControl } from "./AppearanceControl";
 import { AuthFeatureShowcase } from "./AuthFeatureShowcase";
 
 export function AuthLandingLayout({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
@@ -10,7 +9,6 @@ export function AuthLandingLayout({ children, loading = false }: { children: Rea
           <img className="sp-landing-logo" src="/brand/studyportal.svg" alt="" />
           <span>StudyPortal</span>
         </div>
-        <AppearanceControl />
       </header>
       <main className="sp-landing-main">
         <div className="sp-landing-intro">

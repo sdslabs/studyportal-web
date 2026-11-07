@@ -97,7 +97,7 @@ describe("direct history routes", () => {
     window.history.replaceState(null, "", path);
     render(<StrictMode><App /></StrictMode>);
     await screen.findByRole("heading", { name: path === "/recent" ? "Recent files" : "Downloaded files" });
-    expect(remoteDataSource.fetchBookmarks).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(remoteDataSource.fetchBookmarks).toHaveBeenCalledTimes(1));
     await act(async () => { bookmarks.reject(new Error("Temporary bookmark failure")); });
     fireEvent.click(await screen.findByRole("button", { name: "Retry bookmarks" }));
     await act(async () => {});

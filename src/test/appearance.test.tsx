@@ -19,10 +19,13 @@ function mount() { return render(<><AppearanceSync /><AppearanceControl /></>); 
 function changeSystem(dark: boolean) {act(() => {systemDark = dark; listeners.forEach(fn => fn());});}
 
 describe("Appearance", () => {
-  it("defaults to dark without a saved choice even when the system is light", () => {
+  it("defaults to system preference without a saved choice", () => {
     mount();
     act(() => {localStorage.clear(); window.dispatchEvent(new StorageEvent("storage", {key: null}));});
     changeSystem(false);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("switch")).not.toBeChecked();
+    changeSystem(true);
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(screen.getByRole("switch")).toBeChecked();
   });
@@ -47,8 +50,8 @@ describe("Appearance", () => {
     act(() => {localStorage.setItem("studyportal-theme", "dark"); window.dispatchEvent(new StorageEvent("storage", {key: "studyportal-theme"}));});
     expect(screen.getByRole("switch")).toBeChecked();
     act(() => {localStorage.clear(); window.dispatchEvent(new StorageEvent("storage", {key: null}));});
-    expect(screen.getByRole("switch")).toBeChecked();
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("switch")).not.toBeChecked();
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
   it("still changes appearance when persistent storage is unavailable", () => {
     mount(); vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {throw new Error("unavailable");});

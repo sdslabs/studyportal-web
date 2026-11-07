@@ -1,6 +1,6 @@
 // Apply before React and styles load to avoid a light flash on dark pages.
 (function () {
-  var preference = 'dark';
+  var preference = 'system';
   try {
     var saved = localStorage.getItem('studyportal-theme');
     if (saved === 'light' || saved === 'dark' || saved === 'system') preference = saved;

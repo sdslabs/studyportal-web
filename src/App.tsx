@@ -10,7 +10,10 @@ import {
 } from "./navigation/StudyPortalMain";
 import { HomePageSkeleton, AuthPageSkeleton } from "./components/Loader";
 import { secureStore } from "./services/storage";
-import { ConnectivityAwareFailureView } from "./components/ConnectivityAwareFailureView";
+import {
+  ConnectivityAwareFailureView,
+  BackendFailureView,
+} from "./components/ConnectivityAwareFailureView";
 import { GoogleAuthPage } from "./pages/GoogleAuthPage";
 import {
   HomePage,
@@ -91,7 +94,7 @@ function renderPage(page: SPPage) {
 
 /// Port of auth_gate.dart: decides login vs app from the auth state.
 function AuthGate() {
-  const { state, checkAuth } = useAuth();
+  const { state, checkAuth, logout } = useAuth();
   const snackbar = useSPSnackbar();
   const [announcedLogout, setAnnouncedLogout] = useState(false);
 
@@ -118,13 +121,13 @@ function AuthGate() {
       <ConnectivityAwareFailureView
         onRetry={() => void checkAuth()}
         onlineErrorBuilder={() => (
-          <div className="sp-failure-view" role="alert">
-            <div className="column">
-              <h3>Unable to load StudyPortal</h3>
-              <p>{state.error}</p>
-              <button type="button" className="sp-text-btn" onClick={() => void checkAuth()}>Retry</button>
-            </div>
-          </div>
+          <BackendFailureView
+            title="StudyPortal is temporarily unavailable"
+            message={state.error}
+            onRetry={() => void checkAuth()}
+            onSecondaryAction={() => void logout()}
+            secondaryActionText="Return to Sign In"
+          />
         )}
       />
     );

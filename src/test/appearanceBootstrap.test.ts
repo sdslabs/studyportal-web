@@ -10,9 +10,11 @@ function bootstrap(saved: string | null, systemDark: boolean, blocked = false) {
   return root;
 }
 describe("Initial appearance before React mounts", () => {
-  it("defaults to dark on a light system, including when storage is blocked", () => {
-    expect(bootstrap(null, false).dataset.theme).toBe("dark");
-    expect(bootstrap(null, false, true).style.colorScheme).toBe("dark");
+  it("defaults to system preference (light on a light system), including when storage is blocked", () => {
+    expect(bootstrap(null, false).dataset.theme).toBe("light");
+    expect(bootstrap(null, false, true).style.colorScheme).toBe("light");
+    expect(bootstrap(null, true).dataset.theme).toBe("dark");
+    expect(bootstrap(null, true, true).style.colorScheme).toBe("dark");
   });
   it("preserves an explicit saved light or dark choice", () => {
     expect(bootstrap("light", true).dataset.theme).toBe("light");

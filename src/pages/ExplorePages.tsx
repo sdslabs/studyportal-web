@@ -17,6 +17,7 @@ import { FileTile } from "../components/FileTile";
 import { SPSelect } from "../components/SPSelect";
 import {
   ConnectivityAwareFailureView,
+  BackendFailureView,
 } from "../components/ConnectivityAwareFailureView";
 import { ErrorOutlineIcon } from "../components/icons";
 import { useDestinationNav } from "../navigation/StudyPortalMain";
@@ -41,15 +42,11 @@ export function ExplorePage() {
         <ConnectivityAwareFailureView
           onRetry={() => void branches.reload()}
           onlineErrorBuilder={() => (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1 }}>
-              <ErrorOutlineIcon size={64} style={{ color: "red" }} />
-              <h3 style={{ fontSize: 18, fontWeight: 600, margin: "16px 0 8px" }}>
-                Error loading branches
-              </h3>
-              <p style={{ fontSize: 14, color: "#808080", textAlign: "center" }}>
-                {st.message}
-              </p>
-            </div>
+            <BackendFailureView
+              title="Error loading branches"
+              message={st.message}
+              onRetry={() => void branches.reload()}
+            />
           )}
         />
       </div>
