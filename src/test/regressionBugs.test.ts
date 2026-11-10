@@ -16,6 +16,9 @@
  *             - handles empty results and error responses
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { trackEvent } from "../services/analytics";
+vi.mock("../services/analytics", () => ({ trackEvent: vi.fn() }));
+
 import { httpClient, ServerException } from "../api/client";
 import { remoteDataSource, isUUID } from "../api/remoteDataSource";
 import type { SPFile, SPRequest, ActivityResponseDTO, FileResponseDTO } from "../types";
@@ -45,7 +48,7 @@ function makeFile(overrides: Partial<SPFile> = {}): SPFile {
 //   misreport it as a generic "Failed to upload file" without the 404 context.
 // ---------------------------------------------------------------------------
 describe("Bug 1 — uploadFileComplete surfaces 404 from backend correctly", () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => { vi.restoreAllMocks(); vi.mocked(trackEvent).mockClear(); });
 
   it("throws ServerException when backend returns 404", async () => {
     vi.spyOn(httpClient, "patch").mockResolvedValueOnce({
@@ -55,6 +58,7 @@ describe("Bug 1 — uploadFileComplete surfaces 404 from backend correctly", () 
 
     await expect(remoteDataSource.uploadFileComplete("00000000-0000-0000-0000-000000000000"))
       .rejects.toBeInstanceOf(ServerException);
+    expect(trackEvent).not.toHaveBeenCalled();
   });
 
   it("does NOT resolve successfully when backend returns 404", async () => {
@@ -80,6 +84,7 @@ describe("Bug 1 — uploadFileComplete surfaces 404 from backend correctly", () 
     });
 
     await expect(remoteDataSource.uploadFileComplete(VALID_UUID)).resolves.toBeUndefined();
+    expect(trackEvent).toHaveBeenCalledExactlyOnceWith("upload_completed");
   });
 });
 

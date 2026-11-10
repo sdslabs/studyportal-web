@@ -1,3 +1,4 @@
+import { trackEvent } from "../services/analytics";
 /// Port of lib/features/studymaterial/data/datasources/remote_data_source.dart
 import { BACKEND_URL, MOCK_BACKEND } from "../theme/constants";
 import { mockRemote } from "./mock";
@@ -637,7 +638,11 @@ export const remoteDataSource = {
   },
 
   async uploadFileComplete(fileId: string, signal?: AbortSignal): Promise<void> {
-    if (MOCK_BACKEND) return mockRemote.uploadFileComplete(fileId);
+    if (MOCK_BACKEND) {
+      await mockRemote.uploadFileComplete(fileId);
+      trackEvent("upload_completed");
+      return;
+    }
     const res = await transport(
       "PATCH",
       `${BACKEND_URL}/api/upload-file-complete`,
@@ -646,6 +651,7 @@ export const remoteDataSource = {
       signal,
     );
     checkStatus(res, 200, "Failed to upload file");
+    trackEvent("upload_completed");
   },
 
   /// Upload the file contents straight to S3.

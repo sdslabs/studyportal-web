@@ -90,3 +90,5 @@ src/
   store/          the BLoC cubits expressed as one React context
   theme/          constants (colours/endpoints) + breakpoints
 ```
+
+Optional self-hosted usage analytics: see [docs/analytics.md](docs/analytics.md).

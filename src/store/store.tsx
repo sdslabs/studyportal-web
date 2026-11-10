@@ -1,3 +1,4 @@
+import { trackEvent } from "../services/analytics";
 /// The BLoC/cubit layer of the Flutter app, expressed as one React context.
 ///
 /// Each Flutter cubit/state pair (FetchPinsCubit + FetchPinsState, etc.)
@@ -437,6 +438,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ): Promise<ActionResult> => {
       if (!isCurrent()) return { ok: false, message: "Session changed" };
       if (isDownloading) return { ok: false, message: "A file is already downloading" };
+      trackEvent("download_clicked", { file_id: file.id, course_code: file.courseCode, file_type: file.type, source: "file_menu" });
       isDownloading = true;
       const controller = new AbortController();
       downloadAbort.current = controller;

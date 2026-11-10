@@ -1,3 +1,4 @@
+import { trackEvent } from "../services/analytics";
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import "pdfjs-dist/web/pdf_viewer.css";
@@ -70,6 +71,7 @@ function PdfPageView({
   viewportRef,
   containerWidth,
   fillWidth,
+  onRendered,
 }: {
   pdfDoc: pdfjsLib.PDFDocumentProxy;
   pageNumber: number;
@@ -79,6 +81,7 @@ function PdfPageView({
   viewportRef: React.RefObject<HTMLDivElement | null>;
   containerWidth: number;
   fillWidth: boolean;
+  onRendered?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -223,6 +226,7 @@ function PdfPageView({
           await task.promise;
         }
         if (active) {
+          if (pageNumber === 1) onRendered?.();
           setIsRendered(true);
           setRenderedDims({ width: renderedW, height: renderedH });
         }
@@ -300,7 +304,7 @@ function PdfPageView({
         textLayerTaskRef.current = null;
       }
     };
-  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth, fillWidth]);
+  }, [inView, pdfDoc, pageNumber, scale, rotation, containerWidth, fillWidth, onRendered]);
 
   return (
     <div
@@ -457,6 +461,12 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  const viewedFile = useRef<string | null>(null);
+  const handlePageRendered = useCallback(() => {
+    if (viewedFile.current === file.id) return;
+    viewedFile.current = file.id;
+    trackEvent("document_viewed", { file_id: file.id, course_code: file.courseCode, file_type: file.type });
+  }, [file.id, file.courseCode, file.type]);
   const [inModalToast, setInModalToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [isSavingAs, setIsSavingAs] = useState(false);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1102,6 +1112,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
   // 1-Click Tracked download: saves to IndexedDB cache, tracks history, and triggers download
   const handleDownload = useCallback(async () => {
     if (downloadProgress != null) return;
+    trackEvent("download_clicked", { file_id: file.id, course_code: file.courseCode, file_type: file.type, source: "viewer" });
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
 
     try {
@@ -1154,6 +1165,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
   // Save As handler: prompts user with native file picker to choose folder/name
   const handleSaveAs = useCallback(async () => {
     if (downloadProgress != null) return;
+    trackEvent("download_clicked", { file_id: file.id, course_code: file.courseCode, file_type: file.type, source: "save_as" });
     setInModalToast(null);
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     const fileName = file.name.includes(".pdf") ? file.name : `${file.name}.pdf`;
@@ -1623,6 +1635,7 @@ export function PdfPreviewModal({ file, onClose, active = true }: PdfPreviewModa
             <div className="sp-pdf-document-flow" ref={flowRef}>
               {Array.from({ length: numPages || 1 }, (_, i) => i + 1).map((pageNum) => (
                 <PdfPageView
+                  onRendered={handlePageRendered}
                   key={pageNum}
                   pdfDoc={pdfDoc}
                   pageNumber={pageNum}
