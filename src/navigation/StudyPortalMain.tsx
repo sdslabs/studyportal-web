@@ -1,3 +1,4 @@
+import { trackPageView } from "../services/analytics";
 /// The nested-navigator behaviour of study_portal_main.dart, rehoused in a
 /// website shell: a full-width top bar, a labelled side rail (>=720px) or
 /// bottom tabs (<720px), and destinations that scroll as documents with the
@@ -139,6 +140,8 @@ export function StudyPortalMain({
   // Mirror for mutations arriving outside the normal event flow (the
   // module-level RootNavigator listener).
   const navRef = useRef(nav);
+
+  useEffect(() => { trackPageView(urlFor(nav)); }, [nav]);
 
   /** The single writer of navigation changes: swaps React state and records
    * the matching history entry in one step. Same-address commits (e.g. a
