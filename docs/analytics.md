@@ -1,14 +1,16 @@
 # Optional Umami analytics
 
 StudyPortal does not load a tracker unless both `VITE_UMAMI_URL` and
-`VITE_UMAMI_WEBSITE_ID` are set at build time. No backend change is required.
+`VITE_UMAMI_WEBSITE_ID` are set at build time. The collector is deployed from
+the backend repository; no Phoenix application code change is required.
 
 ## Local evaluation
 
-Run `./ops/umami/start.sh` from the repository root. It generates ignored local
-secrets once, then starts Umami 3.4.1 and a separate PostgreSQL 15 container.
-The dashboard binds only to `127.0.0.1:3002`; PostgreSQL is not published.
-Set `UMAMI_PORT` in `ops/umami/.env.local` if that port is occupied.
+The backend repository owns the Umami collector and database. From your
+`StudyPortal-Mobile-Backend` checkout, run `./ops/umami/start.sh`.
+See its [Umami infrastructure guide](https://github.com/sdslabs/StudyPortal-Mobile-Backend/blob/db/chang/docs/umami.md)
+for secrets, ports, storage, start/stop commands and deployment requirements.
+The frontend repository contains only browser integration and public settings.
 
 1. Open http://localhost:3002. Initial Umami credentials are `admin` / `umami`.
    Change these before exposing any deployment beyond localhost.
@@ -28,12 +30,6 @@ Set `UMAMI_PORT` in `ops/umami/.env.local` if that port is occupied.
    sent only after page 1's canvas render succeeds, including offline PDFs.
    Refreshing the page or opening a viewer again can produce another view.
 6. Use a separate website ID for production so local tests never pollute it.
-
-Stop analytics without deleting its data:
-
-```sh
-docker compose --env-file ops/umami/.env.local -f ops/umami/compose.yml down
-```
 
 ## Collected data and event meaning
 
@@ -63,11 +59,9 @@ Track, and cannot block app actions when its server is unavailable.
 
 ## Production deployment
 
-This Compose setup is for local evaluation, not a public production recipe.
-Host Umami behind your normal HTTPS reverse proxy, use new secrets and a strong
-admin password, persist/back up its database, restrict dashboard access and
-configure retention. Use a dedicated website ID and HTTPS `VITE_UMAMI_URL`, then
-rebuild StudyPortal. If CSP is configured, allow the analytics origin in
+Deploy the collector using the backend infrastructure guide. Use a dedicated
+production website ID and HTTPS `VITE_UMAMI_URL`, then rebuild StudyPortal.
+If CSP is configured, allow the analytics origin in
 `script-src` and `connect-src`. Keep dashboard/API admin tokens out of Vite env.
 Update the site's privacy notice to describe the enabled analytics before
 turning it on. Leave either Vite setting unset to disable collection.
